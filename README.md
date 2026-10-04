@@ -59,11 +59,44 @@ cd src
 python two_neurons.py
 ```
 
+## Verifying the device kernels against Nengo
+
+[`firmware/`](firmware) holds the device-side C++: the LIF and synapse arithmetic
+([`snn_math.h`](firmware/snn_kernels/snn_math.h), no TFLM dependency), the two TFLM kernels that
+read their constants from `custom_options` in `Init()`, a kernel-level host test, and an
+on-device verification app. Correctness is checked against real Nengo, in three layers:
+
+1. `python src/make_reference_data.py` (run with `PYTHONPATH` set to the repo root and `src`) runs
+   Nengo for several networks — including non-default `dt`/taus and a 50-neuron 2-D ensemble —
+   and asserts that a float64 NumPy mirror of the kernels reproduces Nengo's spike trains
+   exactly. It also asserts the converted `.tflite` contains exactly what Nengo solved (op order,
+   constants, weights, tensor shapes), then writes `firmware/generated/` (gitignored).
+2. [`firmware/host_test`](firmware/host_test/host_test.cc) replays Nengo's own per-step signals
+   through the same `snn_math.h` the device runs, and feeds the parser the real `custom_options`
+   bytes from the converted model. It needs only `g++` and the vendored TFLM headers:
+   `g++ -std=c++17 -O2 -I<tflm> -I<tflm>/third_party/flatbuffers/include -Ifirmware/snn_kernels
+   -Ifirmware/generated firmware/host_test/host_test.cc`.
+3. [`firmware/verify_app`](firmware/verify_app/main.cc) runs the converter's real `.tflite` on the
+   board, replays Nengo's input one `Invoke()` per timestep, and prints PASS/FAIL against Nengo's
+   output. [`firmware/vitis`](firmware/vitis) creates and builds it for MicroBlaze.
+
+What the kernels reproduce, each pinned against Nengo 4.1 rather than assumed:
+
+- a spike outputs `amplitude / dt`, not `1.0` — the decoders were solved against rates in Hz;
+- neurons start at zero voltage — Nengo's default draws `Uniform(0, 1)` initial voltages, which a
+  device cannot reproduce, so the reference networks pin the initial state to 0;
+- the synapse emits its state *before* absorbing the current input (Nengo's one-timestep delay);
+- a refractory period that ends mid-timestep leaves the neuron a partial step to integrate.
+
+Not yet carried by the converter: synapses on plain (non-`Hardware`) `Connection`s, the LIF
+`amplitude` and `min_voltage`, and non-default initial neuron state.
+
 ## Project layout
 
 ```
 src/
   converter.py                Nengo -> Keras -> TFLite conversion pipeline
+  make_reference_data.py       Nengo ground truth + converted model -> firmware/generated/
   two_neurons.py               Example / integration script (1D)
   two_neurons_2d.py            Same example with a 2D ensemble
   layers/
@@ -71,6 +104,12 @@ src/
     spike_lif.py               HardwareLIFEnsemble + LIFSpikeLayer
     synapse.py                  HardwareConnection + SynapseFilterLayer
   dest/                        Generated .tflite output, gitignored
+firmware/
+  snn_kernels/                 snn_math.h + the two TFLM kernels (shared by every target)
+  host_test/                   Kernel-level test against Nengo, runs on a normal computer
+  verify_app/                  On-device PASS/FAIL check (main.cc)
+  vitis/                       Tcl to create and build the MicroBlaze app headlessly
+  generated/                   Reference data and model bytes, gitignored
 ```
 
 ## Requirements
@@ -86,11 +125,12 @@ No `requirements.txt` exists yet — install the packages above into your enviro
 
 - ✅ **Phase 1 — Compiler pipeline** (this repo): Nengo DAG → Keras → self-describing
   `.tflite` (neuron/synapse constants embedded as custom-op attrs, no separate config file).
-- ⏳ **Phase 2 — Bare-metal exploration & microkernel optimization**: implement the actual
-  `LIFSpikeLayer`/`HardwareSynapseLayer` TFLM C++ kernels (`Init`/`Prepare`/`Invoke`, static
-  tensor-arena state for membrane voltage and refractory counters, no heap allocation), a
-  bare-metal runner (`main.cc`) registering the ops via `MicroMutableOpResolver`, and RISC-V
-  vector-extension / MMIO-accelerator profiling. Not yet present in this repository.
+- ✅ **Phase 2a — TFLM kernels, verified off-device**: the `LIFSpikeLayer` /
+  `HardwareSynapseLayer` kernels (`Init`/`Prepare`/`Invoke`, persistent tensor-arena state, no heap
+  allocation) reproduce Nengo spike for spike in the host test.
+- ⏳ **Phase 2b — On-device verification**: run `firmware/verify_app` on the board and confirm the
+  PASS result there.
+- ⏳ **Phase 3 — Microkernel optimization**: RISC-V vector-extension / MMIO-accelerator profiling.
 
 ## Constraints for downstream (embedded) implementation
 

@@ -5,6 +5,7 @@ from collections import deque
 from typing import List, Union, Dict, Deque, TypeVar
 import nengo
 import tensorflow as tf
+from tensorflow.lite.tools import flatbuffer_utils
 
 # A component of the Nengo DAG we compile: either a population of neurons or an
 # input/output port. Used throughout instead of repeating the Union inline, which had
@@ -170,6 +171,37 @@ def build_keras_model_from_nengo(
 # STAGE 3: TFLITE COMPILATION
 # =====================================================================
 
+def _give_custom_op_outputs_a_shape(tflite_model: bytes) -> bytes:
+    """
+    The converter cannot infer shapes through an op with no registered shape function, so it
+    writes every custom-op result as an unranked tensor (has_rank=False, shape=[]). TFLM ignores
+    has_rank and sizes a tensor with an empty shape as a scalar - 4 bytes of float32 - so a kernel
+    writing n floats overruns its output buffer once n exceeds what the 16-byte arena alignment
+    happens to leave spare (n > 4), and the next op reads garbage.
+
+    Every custom op here is elementwise (output shape == input shape), so copy the first input's
+    shape onto each unranked output.
+    """
+    model = flatbuffer_utils.convert_bytearray_to_object(tflite_model)
+    for subgraph in model.subgraphs:
+        for op in subgraph.operators:
+            if not model.operatorCodes[op.opcodeIndex].customCode:
+                continue
+            src = subgraph.tensors[op.inputs[0]]
+            for out_idx in op.outputs:
+                out = subgraph.tensors[out_idx]
+                if out.hasRank:
+                    continue
+                if not src.hasRank:
+                    raise ValueError(
+                        f"Custom op input tensor '{src.name}' is unranked too, so its output "
+                        f"'{out.name}' has no shape to inherit.")
+                out.shape = src.shape
+                out.shapeSignature = src.shapeSignature
+                out.hasRank = True
+    return bytes(flatbuffer_utils.convert_object_to_bytearray(model))
+
+
 def compile_saved_model_to_tflite(saved_model_dir: str, tflite_path: str) -> None:
     """
     Invokes the production TFLite compilation subsystem to write out your finalized flatbuffer model binary.
@@ -180,7 +212,7 @@ def compile_saved_model_to_tflite(saved_model_dir: str, tflite_path: str) -> Non
     converter.allow_custom_ops = True
     converter.optimizations = []  # Maintain flat structural topologies for hardware register mapping
 
-    tflite_model = converter.convert()
+    tflite_model = _give_custom_op_outputs_a_shape(converter.convert())
 
     os.makedirs(os.path.dirname(tflite_path) or ".", exist_ok=True)
     with open(tflite_path, "wb") as f:
