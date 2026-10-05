@@ -9,7 +9,7 @@
 #
 #   xsct% source run_snn_verify_mb.tcl
 set vitis $env(HOME)/Desktop/LiteRT/Vitis
-set ws $vitis/vitis_workspace_mb
+set ws $vitis/vitis_workspace
 set plat $ws/tfliteAccel/export/tfliteAccel
 set bit [lindex [glob $ws/snn_verify_mb/_ide/bitstream/*.bit] 0]
 set elf $ws/snn_verify_mb/Debug/snn_verify_mb.elf
