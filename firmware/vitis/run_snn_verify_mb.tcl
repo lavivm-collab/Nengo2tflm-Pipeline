@@ -21,8 +21,9 @@ targets -set -nocase -filter {name =~ "APU*"}
 rst -system
 after 3000
 
-# the JTAG cable itself, which is what `fpga` programs through
-targets -set -filter {level==0}
+# the JTAG chain itself, which is what `fpga` programs through (after the reset both the PS TAP
+# and the PSU show up at level 0, so name the chain's root)
+targets -set -filter {level==0 && name =~ "PS TAP"}
 fpga -file $bit
 
 targets -set -nocase -filter {name =~ "APU*"}

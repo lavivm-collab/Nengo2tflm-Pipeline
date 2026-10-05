@@ -19,7 +19,7 @@ importsources -name {snn_verify_mb} -path $AppSrcDir/timer_files -soft-link
 importsources -name {snn_verify_mb} -path $AppSrcDir/platform_files -soft-link
 importsources -name {snn_verify_mb} -path $AppSrcDir/lstm_accel -soft-link
 
-# generated/ holds two_neurons_ref_data.h; it is only #included, so it is not imported into the project
+# generated/ holds device_cases.h; it is only #included, so it is not imported into the project
 app config -name {snn_verify_mb} -add include-path $FwDir/snn_kernels
 app config -name {snn_verify_mb} -add include-path $FwDir/generated
 app config -name {snn_verify_mb} -add include-path $AppSrcDir/timer_files

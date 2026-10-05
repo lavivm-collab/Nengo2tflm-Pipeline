@@ -1,8 +1,9 @@
 // On-device check that the TFLM custom ops reproduce Nengo.
 //
-// Loads the converter's real .tflite, replays the input Nengo's input node produced (one value
-// per Invoke(), i.e. per simulation timestep), and compares every output against what Nengo's
-// output node produced for it. All three come from one Nengo run: src/make_reference_data.py.
+// For every network in device_cases.h: load the converter's real .tflite, replay the input Nengo's
+// input node produced (one value set per Invoke(), i.e. per simulation timestep), and compare every
+// output against what Nengo's output node produced for it. The model, the input and the expected
+// output all come from one Nengo run: src/make_reference_data.py.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,7 +20,7 @@
 #include "timer.h"
 
 #include "snn_kernels.h"
-#include "two_neurons_ref_data.h"
+#include "device_cases.h"
 
 // xil_printf has no floating point support, so split the value into sign, whole and fraction.
 static void print_float(const char* label, float value) {
@@ -30,26 +31,22 @@ static void print_float(const char* label, float value) {
   xil_printf("%s%s%d.%06d\n\r", label, sign, whole, frac);
 }
 
-static int Fail(const char* why) {
-  xil_printf("%s\n\r", why);
-  print("RESULT: FAIL\n\r");
-  return -1;
-}
+// Every model's tensors (and the persistent neuron/synapse state) live in here; each case starts
+// a fresh interpreter on it, so the state of one network never leaks into the next.
+alignas(16) static uint8_t tensor_arena[16 * 1024];
 
-int main(int argc, char** argv) {
-  init_platform();
-  print("\n\n\n\nSNN kernel verification: TFLM custom ops vs Nengo\n\r");
-
-  Xil_DCacheDisable();
-  Xil_ICacheDisable();
-  timer_rst();
+// Returns true if every output of the replay is within the case's tolerance.
+static bool RunCase(const DeviceCase& c) {
+  xil_printf("\n\r=== %s: %d neurons, %d-D, %d steps ===\n\r", c.name, c.neurons, c.in_dims,
+             c.steps);
 
   tflite::MicroErrorReporter micro_error_reporter;
   tflite::ErrorReporter* error_reporter = &micro_error_reporter;
 
-  const tflite::Model* model = tflite::GetModel(kModel);
+  const tflite::Model* model = tflite::GetModel(c.model);
   if (model->version() != TFLITE_SCHEMA_VERSION) {
-    return Fail("model schema version mismatch");
+    print("model schema version mismatch\n\r");
+    return false;
   }
 
   // FULLY_CONNECTED (x2), LIFSpikeLayer, HardwareSynapseLayer
@@ -58,58 +55,81 @@ int main(int argc, char** argv) {
   resolver.AddCustom("LIFSpikeLayer", tflite::ops::micro::Register_LIFSpikeLayer());
   resolver.AddCustom("HardwareSynapseLayer", tflite::ops::micro::Register_HardwareSynapseLayer());
 
-  static uint8_t tensor_arena[8 * 1024];
   tflite::MicroInterpreter interpreter(model, resolver, tensor_arena, sizeof(tensor_arena),
                                        error_reporter);
   if (interpreter.AllocateTensors() != kTfLiteOk) {
-    return Fail("AllocateTensors() failed (see the error above)");
+    print("AllocateTensors() failed (see the error above)\n\r");
+    return false;
   }
   xil_printf("arena used: %d of %d bytes\n\r", (int)interpreter.arena_used_bytes(),
              (int)sizeof(tensor_arena));
 
   TfLiteTensor* input = interpreter.input(0);
   TfLiteTensor* output = interpreter.output(0);
-  if (input->type != kTfLiteFloat32 || input->bytes != sizeof(float) ||
-      output->type != kTfLiteFloat32 || output->bytes != sizeof(float)) {
-    return Fail("unexpected model input/output tensor (want one float32 each)");
+  if (input->type != kTfLiteFloat32 || input->bytes != c.in_dims * sizeof(float) ||
+      output->type != kTfLiteFloat32 || output->bytes != c.out_dims * sizeof(float)) {
+    print("unexpected model input/output tensor\n\r");
+    return false;
   }
 
   float max_err = 0.0f;
   int bad = 0;
   int first_bad = -1;
+  timer_rst();
   timer_start(NET);
-  for (int step = 0; step < kNumSteps; ++step) {
-    input->data.f[0] = kInput[step];
+  for (int step = 0; step < c.steps; ++step) {
+    for (int d = 0; d < c.in_dims; ++d) input->data.f[d] = c.input[step * c.in_dims + d];
     if (interpreter.Invoke() != kTfLiteOk) {
-      return Fail("Invoke() failed");
+      print("Invoke() failed\n\r");
+      return false;
     }
-    const float got = output->data.f[0];
-    const float err = fabsf(got - kExpectedOut[step]);
-    // written so that a NaN output counts as bad
-    if (!(err <= kTolerance)) {
-      ++bad;
-      if (first_bad < 0) first_bad = step;
-    }
-    if (err > max_err || err != err) max_err = err;
-    if (step < 5) {
-      xil_printf("step %d:\n\r", step);
-      print_float("  device = ", got);
-      print_float("  nengo  = ", kExpectedOut[step]);
+    for (int d = 0; d < c.out_dims; ++d) {
+      const float got = output->data.f[d];
+      const float want = c.expected[step * c.out_dims + d];
+      const float err = fabsf(got - want);
+      // written so that a NaN output counts as bad
+      if (!(err <= c.tolerance)) {
+        ++bad;
+        if (first_bad < 0) first_bad = step;
+      }
+      if (err > max_err || err != err) max_err = err;
+      if (step < 5) {
+        xil_printf("step %d, output %d:\n\r", step, d);
+        print_float("  device = ", got);
+        print_float("  nengo  = ", want);
+      }
     }
   }
   timer_stop(NET);
 
-  xil_printf("\n\rsteps compared:   %d\n\r", kNumSteps);
+  xil_printf("\n\rvalues compared:  %d (%d steps x %d outputs)\n\r", c.steps * c.out_dims,
+             c.steps, c.out_dims);
   print_float("max |device - nengo| = ", max_err);
-  print_float("tolerance           = ", kTolerance);
-  xil_printf("steps over tolerance: %d (first at step %d)\n\r", bad, first_bad);
+  print_float("tolerance           = ", c.tolerance);
+  xil_printf("values over tolerance: %d (first at step %d)\n\r", bad, first_bad);
   print("replay time (the total is in ticks of 10.24 us):\n\r");
   timer_report(NET);
+  print(bad == 0 ? "case result: PASS\n\r" : "case result: FAIL\n\r");
+  return bad == 0;
+}
 
-  print(bad == 0 ? "RESULT: PASS\n\r" : "RESULT: FAIL\n\r");
+int main(int argc, char** argv) {
+  init_platform();
+  print("\n\n\n\nSNN kernel verification: TFLM custom ops vs Nengo\n\r");
+
+  Xil_DCacheDisable();
+  Xil_ICacheDisable();
+
+  int failed = 0;
+  for (int i = 0; i < kNumDeviceCases; ++i) {
+    if (!RunCase(kDeviceCases[i])) ++failed;
+  }
+
+  xil_printf("\n\r%d of %d networks passed\n\r", kNumDeviceCases - failed, kNumDeviceCases);
+  print(failed == 0 ? "RESULT: PASS\n\r" : "RESULT: FAIL\n\r");
 
   Xil_DCacheDisable();
   Xil_ICacheDisable();
   cleanup_platform();
-  return bad == 0 ? 0 : -1;
+  return failed == 0 ? 0 : -1;
 }

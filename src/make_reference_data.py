@@ -4,9 +4,10 @@ Generate the data that proves the TFLM kernels reproduce Nengo.
 Everything comes from real Nengo simulations (the ground truth), so the model, the input the
 device replays and the output it must produce can never drift apart:
 
-  firmware/generated/two_neurons_ref_data.h  the converter's real .tflite as a byte array, the
-                                             input sequence, and Nengo's output for it (for the
-                                             on-device check, firmware/verify_app)
+  firmware/generated/device_cases.h          the converter's real .tflite for each deployed network
+                                             as a byte array, the input sequence, and Nengo's
+                                             output for it (for the on-device check,
+                                             firmware/verify_app, and the host test's parsing)
   firmware/generated/kernel_cases.h          Nengo's per-step neuron input, spikes and filtered
                                              output for several configurations, including
                                              non-default dt/tau and a larger 2-D ensemble (for
@@ -185,25 +186,30 @@ def tflite_summary(data):
     return ops, tensors
 
 
-def build_device_case(steps):
-    dt, tau_rc, tau_ref, syn_tau, v_th = 0.001, 0.02, 0.002, 0.01, 1.0
-    model = nengo.Network(label="Two Neurons", seed=7)
+def build_device_case(name, n, dims, steps, seed, max_rates, drive, syn_tau, encoders=None,
+                      intercepts=None, dt=0.001, tau_rc=0.02, tau_ref=0.002):
+    v_th = 1.0
+    kwargs = {}
+    if encoders is not None:
+        kwargs["encoders"] = encoders
+    if intercepts is not None:
+        kwargs["intercepts"] = intercepts
+    model = nengo.Network(label=name, seed=seed)
     with model:
         neurons = HardwareLIFEnsemble(
-            2, dimensions=1, intercepts=Uniform(-0.5, -0.5), max_rates=Uniform(100, 100),
-            encoders=[[1], [-1]], label="Sine_Neurons",
-            neuron_type=zero_start_lif(tau_rc, tau_ref))
-        sin = nengo.Node(lambda t: np.sin(8 * t), label="Input_Node")
-        nengo.Connection(sin, neurons, synapse=None)    # a plain Connection's synapse is not converted
-        out = nengo.Node(size_in=1, label="Output_Node")
+            n, dimensions=dims, max_rates=max_rates, label="Ensemble",
+            neuron_type=zero_start_lif(tau_rc, tau_ref), **kwargs)
+        src = nengo.Node(drive, size_out=dims, label="Input_Node")
+        nengo.Connection(src, neurons, synapse=None)    # a plain Connection's synapse is not converted
+        out = nengo.Node(size_in=dims, label="Output_Node")
         conn = HardwareConnection(neurons, out, synapse=syn_tau)
-        p_in, p_out = nengo.Probe(sin), nengo.Probe(out)
-        p_J, p_S = nengo.Probe(neurons.neurons, "input"), nengo.Probe(neurons.neurons)
+        p_in, p_out = nengo.Probe(src), nengo.Probe(out)
+        p_S = nengo.Probe(neurons.neurons)
     with nengo.Simulator(model, dt=dt, progress_bar=False) as sim:
         sim.run_steps(steps)
 
-    path = os.path.join(tempfile.mkdtemp(), "two_neurons.tflite")
-    convert_and_inject_complex_dag(sim=sim, network=model, start_nodes=sin,
+    path = os.path.join(tempfile.mkdtemp(), name + ".tflite")
+    convert_and_inject_complex_dag(sim=sim, network=model, start_nodes=src,
                                    output_nodes=out, tflite_path=path)
     data = open(path, "rb").read()
 
@@ -219,48 +225,68 @@ def build_device_case(steps):
     for _, ins, outs, _o in (ops[1], ops[3]):
         assert tensors[outs[0]]["has_rank"] and tensors[outs[0]]["shape"] == tensors[ins[0]]["shape"], \
             "custom-op output must be ranked and match its input shape"
+    # the LIF output is one value per neuron, the synapse output one per dimension
+    assert tensors[ops[1][2][0]]["shape"] == [1, n], tensors[ops[1][2][0]]["shape"]
+    assert tensors[ops[3][2][0]]["shape"] == [1, dims], tensors[ops[3][2][0]]["shape"]
     enc_w, enc_b = tensors[ops[0][1][1]]["value"], tensors[ops[0][1][2]]["value"]
     dec_w = tensors[ops[2][1][1]]["value"]
     gain, enc, bias = sim.data[neurons].gain, sim.data[neurons].encoders, sim.data[neurons].bias
-    assert np.allclose(enc_w, (enc * gain[:, None]).ravel(), rtol=1e-6)
+    assert np.allclose(enc_w, (enc * gain[:, None]).ravel(), rtol=1e-6)      # (n, dims)
     assert np.allclose(enc_b, bias, rtol=1e-6)
-    assert np.allclose(dec_w, sim.data[conn].weights.ravel(), rtol=1e-6)
+    assert np.allclose(dec_w, sim.data[conn].weights.ravel(), rtol=1e-6)     # (dims, n)
 
-    x = sim.data[p_in][:, 0].astype(np.float32)
-    ref = sim.data[p_out][:, 0]
+    x = sim.data[p_in].astype(np.float32)                                    # (steps, dims)
+    ref = sim.data[p_out]                                                    # (steps, dims)
     # exact float32 replay of the converted graph (weights read back out of the .tflite)
-    J32 = x[:, None] * enc_w[None, :] + enc_b[None, :]
-    sp32, out32 = mirror(J32, dt, tau_rc, tau_ref, v_th, dec_w[:, None].astype(np.float32),
-                         syn_tau, np.float32)
+    J32 = x @ enc_w.reshape(n, dims).T + enc_b[None, :]
+    sp32, out32 = mirror(J32, dt, tau_rc, tau_ref, v_th,
+                         dec_w.reshape(dims, n).T.astype(np.float32), syn_tau, np.float32)
     sp64 = sim.data[p_S]
     flips = int(((sp32 > 0) != (sp64 > 0)).sum())
-    err = float(np.abs(out32[:, 0] - ref).max())
-    print("  deployed   n=2   d=1 dt=0.001  steps=%-4d spikes=%-5d | float32 replay of the .tflite:"
-          " %d spike flips, max|out err| vs Nengo = %.2e" % (steps, int((sp64 > 0).sum()), flips, err))
-    return data, x, ref, err, flips
+    err = float(np.abs(out32 - ref).max())
+    print("  %-11s n=%-3d d=%d dt=%-6g steps=%-4d spikes=%-5d | float32 replay of the .tflite:"
+          " %d spike flips, max|out err| vs Nengo = %.2e"
+          % (name, n, dims, dt, steps, int((sp64 > 0).sum()), flips, err))
+    return dict(name=name, data=data, x=x, ref=ref, err=err, flips=flips, n=n, dims=dims,
+                steps=steps, dt=dt, tau_rc=tau_rc, tau_ref=tau_ref, v_th=v_th, syn_tau=syn_tau)
 
 
-def write_device_header(data, x, ref, err, flips):
+def write_device_header(cases):
     os.makedirs(OUT_DIR, exist_ok=True)
-    tol = max(1e-3, 10 * err)
-    path = os.path.join(OUT_DIR, "two_neurons_ref_data.h")
+    path = os.path.join(OUT_DIR, "device_cases.h")
     with open(path, "w") as f:
         f.write("// AUTO-GENERATED by src/make_reference_data.py - do not edit.\n"
+                "// The converter's real .tflite for each deployed network, the input Nengo's input node\n"
+                "// produced, and Nengo's output node value for it. The on-device app replays each one.\n"
                 "#pragma once\n\n"
-                "// The converter's real output for the two-neuron network (%d bytes)\n"
-                "alignas(16) static const unsigned char kModel[] = {\n%s\n};\n"
-                "static const unsigned int kModelLen = %d;\n\n"
-                "static const int kNumSteps = %d;\n"
-                "// pass if every |device - Nengo| <= kTolerance. A float32 replay of this exact model\n"
-                "// deviates from Nengo by at most %.2e with %d spike flips; one wrong spike moves the\n"
-                "// output by ~0.8, so any real kernel error is far above this.\n"
-                "static const float kTolerance = %sf;\n\n"
-                "// Nengo's input node output, one value per timestep\n"
-                "static const float kInput[kNumSteps] = {\n%s\n};\n\n"
-                "// Nengo's output node value for that input\n"
-                "static const float kExpectedOut[kNumSteps] = {\n%s\n};\n"
-                % (len(data), c_bytes(data), len(data), len(x), err, flips,
-                   c_float(tol), c_floats(x), c_floats(ref)))
+                "struct DeviceCase {\n"
+                "  const char* name;\n"
+                "  const unsigned char* model;   // 16-byte aligned, as TFLM requires\n"
+                "  unsigned int model_len;\n"
+                "  int steps, neurons, in_dims, out_dims;\n"
+                "  float tau_rc, tau_ref, v_threshold, dt, syn_tau;   // what the model must carry\n"
+                "  float tolerance;       // pass if every |device - Nengo| <= tolerance\n"
+                "  const float* input;    // steps x in_dims\n"
+                "  const float* expected; // steps x out_dims\n};\n\n")
+        for c in cases:
+            c["tol"] = max(1e-3, 10 * c["err"])
+            f.write("// %s: %d bytes. A float32 replay of this exact model deviates from Nengo by at most\n"
+                    "// %.2e with %d spike flips; one wrong spike moves the output by far more than the\n"
+                    "// tolerance, so any real kernel error is well above it.\n"
+                    "alignas(16) static const unsigned char %s_model[] = {\n%s\n};\n"
+                    "static const float %s_input[] = {\n%s\n};\n"
+                    "static const float %s_expected[] = {\n%s\n};\n\n"
+                    % (c["name"], len(c["data"]), c["err"], c["flips"], c["name"],
+                       c_bytes(c["data"]), c["name"], c_floats(c["x"]), c["name"],
+                       c_floats(c["ref"])))
+        f.write("static const DeviceCase kDeviceCases[] = {\n")
+        for c in cases:
+            f.write('  {"%s", %s_model, %d, %d, %d, %d, %d, %sf, %sf, %sf, %sf, %sf, %sf, %s_input, %s_expected},\n'
+                    % (c["name"], c["name"], len(c["data"]), c["steps"], c["n"], c["dims"],
+                       c["dims"], c_float(c["tau_rc"]), c_float(c["tau_ref"]), c_float(c["v_th"]),
+                       c_float(c["dt"]), c_float(c["syn_tau"]), c_float(c["tol"]),
+                       c["name"], c["name"]))
+        f.write("};\nstatic const int kNumDeviceCases = %d;\n" % len(cases))
     return path
 
 
@@ -275,9 +301,17 @@ def main():
                  lambda t: 0.95 * np.sin(5 * t) + 0.3 * np.sin(23 * t)),
     ]
     print("  wrote", write_kernel_cases(cases))
-    print("Deployed model (converter output):")
-    data, x, ref, err, flips = build_device_case(1000)
-    print("  wrote", write_device_header(data, x, ref, err, flips))
+    print("Deployed models (converter output):")
+    device_cases = [
+        build_device_case("two_neurons", 2, 1, 1000, 7, Uniform(100, 100),
+                          lambda t: np.sin(8 * t), 0.01, encoders=[[1], [-1]],
+                          intercepts=Uniform(-0.5, -0.5)),
+        # 50 neurons, 2-D: the LIF output is 50 floats, far past the 4 that fit in a scalar-sized
+        # buffer, so this exercises the output-buffer sizing on the device
+        build_device_case("ens50_2d", 50, 2, 800, 11, Uniform(200, 400),
+                          lambda t: [0.9 * np.sin(6 * t), 0.8 * np.cos(9 * t)], 0.005),
+    ]
+    print("  wrote", write_device_header(device_cases))
 
 
 if __name__ == "__main__":

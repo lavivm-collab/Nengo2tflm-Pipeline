@@ -77,8 +77,10 @@ on-device verification app. Correctness is checked against real Nengo, in three 
    `g++ -std=c++17 -O2 -I<tflm> -I<tflm>/third_party/flatbuffers/include -Ifirmware/snn_kernels
    -Ifirmware/generated firmware/host_test/host_test.cc`.
 3. [`firmware/verify_app`](firmware/verify_app/main.cc) runs the converter's real `.tflite` on the
-   board, replays Nengo's input one `Invoke()` per timestep, and prints PASS/FAIL against Nengo's
-   output. [`firmware/vitis`](firmware/vitis) creates and builds it for MicroBlaze.
+   board for each deployed network (a 2-neuron 1-D model and a 50-neuron 2-D model, so the
+   output buffers hold far more than a scalar), replays Nengo's input one `Invoke()` per
+   timestep, and prints PASS/FAIL against Nengo's output. [`firmware/vitis`](firmware/vitis)
+   creates, builds and runs it on MicroBlaze.
 
 What the kernels reproduce, each pinned against Nengo 4.1 rather than assumed:
 
@@ -108,7 +110,7 @@ firmware/
   snn_kernels/                 snn_math.h + the two TFLM kernels (shared by every target)
   host_test/                   Kernel-level test against Nengo, runs on a normal computer
   verify_app/                  On-device PASS/FAIL check (main.cc)
-  vitis/                       Tcl to create and build the MicroBlaze app headlessly
+  vitis/                       Tcl to create, build and run the MicroBlaze app headlessly
   generated/                   Reference data and model bytes, gitignored
 ```
 
@@ -129,8 +131,8 @@ No `requirements.txt` exists yet — install the packages above into your enviro
   `HardwareSynapseLayer` kernels (`Init`/`Prepare`/`Invoke`, persistent tensor-arena state, no heap
   allocation) reproduce Nengo spike for spike in the host test.
 - ✅ **Phase 2b — On-device verification**: `firmware/verify_app` runs the converter's real
-  `.tflite` on the MicroBlaze of the Ultra96-V2 and reproduces Nengo's output for 1000 timesteps
-  (max error below 1e-6 against a 1e-3 tolerance).
+  `.tflite` on the MicroBlaze of the Ultra96-V2 and reproduces Nengo's output for a 2-neuron and a
+  50-neuron 2-D network (max error below 1e-6 against a 1e-3 tolerance).
 - ⏳ **Phase 3 — Microkernel optimization**: RISC-V vector-extension / MMIO-accelerator profiling.
 
 ## Constraints for downstream (embedded) implementation

@@ -20,7 +20,7 @@
 
 #include "kernel_cases.h"
 #include "snn_math.h"
-#include "two_neurons_ref_data.h"
+#include "device_cases.h"
 
 static int g_failures = 0;
 
@@ -39,8 +39,9 @@ static bool Near(float a, float b, float rel) {
 }
 
 // ---------------------------------------------------------------- 1. parsing
-static const uint8_t* FindCustomOptions(const char* op_name, size_t* len) {
-  const tflite::Model* model = tflite::GetModel(kModel);
+static const uint8_t* FindCustomOptions(const unsigned char* model_bytes, const char* op_name,
+                                        size_t* len) {
+  const tflite::Model* model = tflite::GetModel(model_bytes);
   const tflite::SubGraph* sg = model->subgraphs()->Get(0);
   for (const tflite::Operator* op : *sg->operators()) {
     const tflite::OperatorCode* code = model->operator_codes()->Get(op->opcode_index());
@@ -71,24 +72,30 @@ static bool SynOk(const std::vector<uint8_t>& b) {
   return snn::ParseSynapseOptions(b.data(), b.size(), &p);
 }
 
-static void TestParsing() {
-  std::printf("parsing\n");
+// The real custom_options bytes of every deployed model must parse to exactly what Nengo used.
+static void TestDeployedModelOptions(const DeviceCase& c) {
+  std::printf("  model %s\n", c.name);
   size_t len = 0;
-  const uint8_t* lif_bytes = FindCustomOptions("LIFSpikeLayer", &len);
+  const uint8_t* lif_bytes = FindCustomOptions(c.model, "LIFSpikeLayer", &len);
   CHECK(lif_bytes != nullptr, "no LIFSpikeLayer op in the model");
   snn::LifParams lif = {};
   CHECK(snn::ParseLifOptions(lif_bytes, len, &lif), "real LIF custom_options rejected");
-  CHECK(Near(lif.tau_rc, 0.02f, 1e-6f) && Near(lif.tau_ref, 0.002f, 1e-6f) &&
-            Near(lif.v_threshold, 1.0f, 1e-6f) && Near(lif.dt, 0.001f, 1e-6f),
+  CHECK(Near(lif.tau_rc, c.tau_rc, 1e-6f) && Near(lif.tau_ref, c.tau_ref, 1e-6f) &&
+            Near(lif.v_threshold, c.v_threshold, 1e-6f) && Near(lif.dt, c.dt, 1e-6f),
         "real LIF custom_options parsed wrong: %g %g %g %g", lif.tau_rc, lif.tau_ref,
         lif.v_threshold, lif.dt);
 
-  const uint8_t* syn_bytes = FindCustomOptions("HardwareSynapseLayer", &len);
+  const uint8_t* syn_bytes = FindCustomOptions(c.model, "HardwareSynapseLayer", &len);
   CHECK(syn_bytes != nullptr, "no HardwareSynapseLayer op in the model");
   snn::SynapseParams syn = {};
   CHECK(snn::ParseSynapseOptions(syn_bytes, len, &syn), "real synapse custom_options rejected");
-  CHECK(Near(syn.tau, 0.01f, 1e-6f) && Near(syn.dt, 0.001f, 1e-6f),
+  CHECK(Near(syn.tau, c.syn_tau, 1e-6f) && Near(syn.dt, c.dt, 1e-6f),
         "real synapse custom_options parsed wrong: %g %g", syn.tau, syn.dt);
+}
+
+static void TestParsing() {
+  std::printf("parsing\n");
+  for (int i = 0; i < kNumDeviceCases; ++i) TestDeployedModelOptions(kDeviceCases[i]);
 
   const auto good_lif = MakeMap({{"tau_rc", 0.02f}, {"tau_ref", 0.002f}, {"v_threshold", 1.0f},
                                  {"dt", 0.001f}});
