@@ -128,8 +128,9 @@ No `requirements.txt` exists yet — install the packages above into your enviro
 - ✅ **Phase 2a — TFLM kernels, verified off-device**: the `LIFSpikeLayer` /
   `HardwareSynapseLayer` kernels (`Init`/`Prepare`/`Invoke`, persistent tensor-arena state, no heap
   allocation) reproduce Nengo spike for spike in the host test.
-- ⏳ **Phase 2b — On-device verification**: run `firmware/verify_app` on the board and confirm the
-  PASS result there.
+- ✅ **Phase 2b — On-device verification**: `firmware/verify_app` runs the converter's real
+  `.tflite` on the MicroBlaze of the Ultra96-V2 and reproduces Nengo's output for 1000 timesteps
+  (max error below 1e-6 against a 1e-3 tolerance).
 - ⏳ **Phase 3 — Microkernel optimization**: RISC-V vector-extension / MMIO-accelerator profiling.
 
 ## Constraints for downstream (embedded) implementation
