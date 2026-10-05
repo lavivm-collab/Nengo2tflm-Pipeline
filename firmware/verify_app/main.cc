@@ -4,9 +4,13 @@
 // input node produced (one value set per Invoke(), i.e. per simulation timestep), and compare every
 // output against what Nengo's output node produced for it. The model, the input and the expected
 // output all come from one Nengo run: src/make_reference_data.py.
+//
+// The device checks itself (PASS/FAIL below) and ALSO dumps every output it computed over the UART,
+// so the comparison can be redone independently on a PC: docs/uart_dump_vs_nengo.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "platform.h"
 #include "xil_cache.h"
@@ -34,6 +38,31 @@ static void print_float(const char* label, float value) {
 // Every model's tensors (and the persistent neuron/synapse state) live in here; each case starts
 // a fresh interpreter on it, so the state of one network never leaks into the next.
 alignas(16) static uint8_t tensor_arena[16 * 1024];
+
+// The device's outputs are kept here during the (timed) replay and sent out afterwards, so the
+// printing does not distort the timing. Raw float32 bit patterns, see DumpCase().
+static uint32_t out_bits[4096];
+
+static uint32_t FloatBits(float f) {
+  uint32_t bits;
+  memcpy(&bits, &f, sizeof(bits));
+  return bits;
+}
+
+// Sends everything the PC needs to do its own comparison against Nengo, one line per timestep:
+//   S <step> <input bits...> <output bits...>
+// Every float is its exact 32-bit pattern in hex (xil_printf cannot print floats, and a decimal
+// print would round), so the PC recovers the very same numbers the device computed.
+static void DumpCase(const DeviceCase& c) {
+  xil_printf("DUMP_BEGIN %s %d %d %d\n\r", c.name, c.steps, c.in_dims, c.out_dims);
+  for (int step = 0; step < c.steps; ++step) {
+    xil_printf("S %d", step);
+    for (int d = 0; d < c.in_dims; ++d) xil_printf(" %x", FloatBits(c.input[step * c.in_dims + d]));
+    for (int d = 0; d < c.out_dims; ++d) xil_printf(" %x", out_bits[step * c.out_dims + d]);
+    print("\n\r");
+  }
+  xil_printf("DUMP_END %s\n\r", c.name);
+}
 
 // Returns true if every output of the replay is within the case's tolerance.
 static bool RunCase(const DeviceCase& c) {
@@ -72,6 +101,11 @@ static bool RunCase(const DeviceCase& c) {
     return false;
   }
 
+  if (c.steps * c.out_dims > (int)(sizeof(out_bits) / sizeof(out_bits[0]))) {
+    print("out_bits is too small for this case\n\r");
+    return false;
+  }
+
   float max_err = 0.0f;
   int bad = 0;
   int first_bad = -1;
@@ -86,6 +120,7 @@ static bool RunCase(const DeviceCase& c) {
     for (int d = 0; d < c.out_dims; ++d) {
       const float got = output->data.f[d];
       const float want = c.expected[step * c.out_dims + d];
+      out_bits[step * c.out_dims + d] = FloatBits(got);
       const float err = fabsf(got - want);
       // written so that a NaN output counts as bad
       if (!(err <= c.tolerance)) {
@@ -93,11 +128,6 @@ static bool RunCase(const DeviceCase& c) {
         if (first_bad < 0) first_bad = step;
       }
       if (err > max_err || err != err) max_err = err;
-      if (step < 5) {
-        xil_printf("step %d, output %d:\n\r", step, d);
-        print_float("  device = ", got);
-        print_float("  nengo  = ", want);
-      }
     }
   }
   timer_stop(NET);
@@ -110,6 +140,7 @@ static bool RunCase(const DeviceCase& c) {
   print("replay time (the total is in ticks of 10.24 us):\n\r");
   timer_report(NET);
   print(bad == 0 ? "case result: PASS\n\r" : "case result: FAIL\n\r");
+  DumpCase(c);
   return bad == 0;
 }
 

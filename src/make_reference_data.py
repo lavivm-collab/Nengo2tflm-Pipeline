@@ -290,6 +290,21 @@ def write_device_header(cases):
     return path
 
 
+def build_device_cases():
+    """The networks deployed on the board. Also used by docs/uart_dump_vs_nengo to re-run the
+    same Nengo simulations on the PC (the seeds make the runs identical)."""
+    print("Deployed models (converter output):")
+    return [
+        build_device_case("two_neurons", 2, 1, 1000, 7, Uniform(100, 100),
+                          lambda t: np.sin(8 * t), 0.01, encoders=[[1], [-1]],
+                          intercepts=Uniform(-0.5, -0.5)),
+        # 50 neurons, 2-D: the LIF output is 50 floats, far past the 4 that fit in a scalar-sized
+        # buffer, so this exercises the output-buffer sizing on the device
+        build_device_case("ens50_2d", 50, 2, 800, 11, Uniform(200, 400),
+                          lambda t: [0.9 * np.sin(6 * t), 0.8 * np.cos(9 * t)], 0.005),
+    ]
+
+
 def main():
     print("Kernel-level cases (Nengo ground truth vs float64 / float32 mirrors):")
     cases = [
@@ -301,17 +316,7 @@ def main():
                  lambda t: 0.95 * np.sin(5 * t) + 0.3 * np.sin(23 * t)),
     ]
     print("  wrote", write_kernel_cases(cases))
-    print("Deployed models (converter output):")
-    device_cases = [
-        build_device_case("two_neurons", 2, 1, 1000, 7, Uniform(100, 100),
-                          lambda t: np.sin(8 * t), 0.01, encoders=[[1], [-1]],
-                          intercepts=Uniform(-0.5, -0.5)),
-        # 50 neurons, 2-D: the LIF output is 50 floats, far past the 4 that fit in a scalar-sized
-        # buffer, so this exercises the output-buffer sizing on the device
-        build_device_case("ens50_2d", 50, 2, 800, 11, Uniform(200, 400),
-                          lambda t: [0.9 * np.sin(6 * t), 0.8 * np.cos(9 * t)], 0.005),
-    ]
-    print("  wrote", write_device_header(device_cases))
+    print("  wrote", write_device_header(build_device_cases()))
 
 
 if __name__ == "__main__":
