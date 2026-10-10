@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 650" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1565c0"/>
+    </marker>
+  </defs>
+  <rect width="960" height="650" fill="#ffffff"/>
+  <text x="480" y="26" text-anchor="middle" font-size="17" font-weight="bold" fill="#111">Test setup: where each piece runs</text>
+
+  <!-- PC -->
+  <rect x="20" y="45" width="290" height="560" rx="10" fill="#e8f1fb" stroke="#1565c0" stroke-width="1.5"/>
+  <text x="165" y="68" text-anchor="middle" font-weight="bold" fill="#0d47a1" font-size="15">Your PC (Windows, .venv)</text>
+
+  <rect x="40" y="85" width="250" height="52" rx="6" fill="#fff" stroke="#1565c0"/>
+  <text x="165" y="107" text-anchor="middle" font-weight="bold">Nengo simulation</text>
+  <text x="165" y="125" text-anchor="middle" fill="#555">ground truth: input x[t], output y[t]</text>
+
+  <rect x="40" y="157" width="250" height="52" rx="6" fill="#fff" stroke="#1565c0"/>
+  <text x="165" y="179" text-anchor="middle" font-weight="bold">converter.py</text>
+  <text x="165" y="197" text-anchor="middle" fill="#555">Nengo -> Keras -> .tflite (custom ops)</text>
+
+  <rect x="40" y="229" width="250" height="52" rx="6" fill="#fff" stroke="#1565c0"/>
+  <text x="165" y="251" text-anchor="middle" font-weight="bold">make_reference_data.py</text>
+  <text x="165" y="269" text-anchor="middle" fill="#555">writes device_cases.h (model + input)</text>
+
+  <rect x="40" y="440" width="250" height="68" rx="6" fill="#fff8e1" stroke="#f9a825" stroke-width="1.5"/>
+  <text x="165" y="462" text-anchor="middle" font-weight="bold">uart_log.txt (copied here)</text>
+  <text x="165" y="480" text-anchor="middle" fill="#555">every input/output as hex float bits,</text>
+  <text x="165" y="496" text-anchor="middle" fill="#555">one line per timestep</text>
+
+  <rect x="40" y="528" width="250" height="60" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="165" y="550" text-anchor="middle" font-weight="bold" fill="#1b5e20">compare_device_to_nengo.py</text>
+  <text x="165" y="568" text-anchor="middle" fill="#555">re-runs Nengo, compares every value</text>
+  <text x="165" y="582" text-anchor="middle" fill="#555">-> results.md, csv/, plots/</text>
+
+  <line x1="165" y1="137" x2="165" y2="155" stroke="#333" marker-end="url(#arr)"/>
+  <line x1="165" y1="209" x2="165" y2="227" stroke="#333" marker-end="url(#arr)"/>
+  <line x1="165" y1="508" x2="165" y2="526" stroke="#333" marker-end="url(#arr)"/>
+  <!-- Nengo result goes to compare script -->
+  <path d="M40,111 L28,111 L28,558 L38,558" fill="none" stroke="#1565c0" stroke-dasharray="5,3" marker-end="url(#arrb)"/>
+
+  <!-- VM -->
+  <rect x="340" y="45" width="270" height="560" rx="10" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1.5"/>
+  <text x="475" y="68" text-anchor="middle" font-weight="bold" fill="#4a148c" font-size="15">Ubuntu VM (Xilinx tools)</text>
+
+  <rect x="360" y="85" width="230" height="72" rx="6" fill="#fff" stroke="#6a1b9a"/>
+  <text x="475" y="107" text-anchor="middle" font-weight="bold">Vitis (xsct, headless)</text>
+  <text x="475" y="125" text-anchor="middle" fill="#555">mb-g++ builds snn_verify_mb.elf:</text>
+  <text x="475" y="141" text-anchor="middle" fill="#555">TFLM + kernels + main.cc + header</text>
+
+  <rect x="360" y="190" width="230" height="56" rx="6" fill="#fff" stroke="#6a1b9a"/>
+  <text x="475" y="212" text-anchor="middle" font-weight="bold">hw_server + run_snn_verify_mb.tcl</text>
+  <text x="475" y="230" text-anchor="middle" fill="#555">programs FPGA, runs FSBL, loads ELF</text>
+
+  <rect x="360" y="440" width="230" height="68" rx="6" fill="#fff" stroke="#6a1b9a"/>
+  <text x="475" y="462" text-anchor="middle" font-weight="bold">UART capture</text>
+  <text x="475" y="480" text-anchor="middle" fill="#555">cat /dev/ttyUSB1 &gt; uart_log.txt</text>
+  <text x="475" y="496" text-anchor="middle" fill="#555">(115200 baud)</text>
+
+  <!-- board -->
+  <rect x="640" y="45" width="300" height="560" rx="10" fill="#fbe9e7" stroke="#bf360c" stroke-width="1.5"/>
+  <text x="790" y="68" text-anchor="middle" font-weight="bold" fill="#bf360c" font-size="15">Ultra96-V2 board (XCZU3EG)</text>
+
+  <rect x="655" y="82" width="270" height="108" rx="6" fill="#fff" stroke="#bf360c"/>
+  <text x="790" y="102" text-anchor="middle" font-weight="bold">PS (hard ARM side)</text>
+  <text x="790" y="122" text-anchor="middle" fill="#555">A53 #0 runs the FSBL once (clocks, DDR)</text>
+  <text x="790" y="140" text-anchor="middle" fill="#555">DDR4 2 GB   -   UART1 (console)</text>
+  <text x="790" y="158" text-anchor="middle" fill="#555">JTAG TAP (debug port)</text>
+  <text x="790" y="176" text-anchor="middle" fill="#555">the A53s do not run our network</text>
+
+  <rect x="655" y="215" width="270" height="372" rx="6" fill="#fff" stroke="#bf360c"/>
+  <text x="790" y="235" text-anchor="middle" font-weight="bold">PL (FPGA fabric, from the .xsa bitstream)</text>
+
+  <rect x="672" y="252" width="236" height="104" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="1.5"/>
+  <text x="790" y="272" text-anchor="middle" font-weight="bold" fill="#b71c1c">MicroBlaze (soft CPU) runs the test</text>
+  <text x="790" y="291" text-anchor="middle" fill="#555">TFLM interpreter + our 2 kernels</text>
+  <text x="790" y="308" text-anchor="middle" fill="#555">model + input arrays + arena in DDR</text>
+  <text x="790" y="325" text-anchor="middle" fill="#555">caches disabled in this app (-O0)</text>
+  <text x="790" y="342" text-anchor="middle" fill="#555">LMB local memory for the BSP</text>
+
+  <rect x="672" y="386" width="236" height="34" rx="6" fill="#eceff1" stroke="#455a64"/>
+  <text x="790" y="408" text-anchor="middle" font-weight="bold">AXI crossbar (interconnect)</text>
+
+  <rect x="672" y="450" width="112" height="46" rx="6" fill="#eceff1" stroke="#455a64"/>
+  <text x="728" y="470" text-anchor="middle" font-size="12">timer</text>
+  <text x="728" y="486" text-anchor="middle" font-size="11" fill="#555">replay time</text>
+  <rect x="796" y="450" width="112" height="46" rx="6" fill="#eceff1" stroke="#455a64"/>
+  <text x="852" y="470" text-anchor="middle" font-size="12">PS port S_AXI_LPD</text>
+  <text x="852" y="486" text-anchor="middle" font-size="11" fill="#555">to DDR + PS UART</text>
+  <rect x="672" y="510" width="236" height="60" rx="6" fill="#fafafa" stroke="#9e9e9e" stroke-dasharray="4,3"/>
+  <text x="790" y="532" text-anchor="middle" fill="#777">LSTM / tflite accelerators, DMA, BRAM</text>
+  <text x="790" y="550" text-anchor="middle" fill="#777">present in the design, unused here</text>
+
+  <line x1="790" y1="356" x2="790" y2="384" stroke="#333" marker-end="url(#arr)"/>
+  <line x1="728" y1="420" x2="728" y2="448" stroke="#333" marker-end="url(#arr)"/>
+  <line x1="852" y1="420" x2="852" y2="448" stroke="#333" marker-end="url(#arr)"/>
+  <text x="663" y="206" fill="#555" font-size="11">prints go out through the PS UART1</text>
+
+  <!-- links -->
+  <!-- PC <-> VM -->
+  <line x1="310" y1="115" x2="358" y2="115" stroke="#333" marker-end="url(#arr)"/>
+  <text x="325" y="104" font-size="10" fill="#333" text-anchor="middle">scp</text>
+  <path d="M290,255 L325,255 L325,150 L358,150" fill="none" stroke="#333" marker-end="url(#arr)"/>
+  <text x="318" y="270" font-size="10" fill="#333" text-anchor="middle">firmware/</text>
+  <path d="M358,474 L312,474" fill="none" stroke="#f9a825" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="335" y="466" font-size="10" fill="#333" text-anchor="middle">scp</text>
+
+  <!-- VM <-> board -->
+  <line x1="590" y1="218" x2="653" y2="260" stroke="#6a1b9a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="610" y="226" font-size="10" fill="#4a148c">JTAG</text>
+  <path d="M653,150 L622,150 L622,474 L592,474" fill="none" stroke="#f9a825" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="634" y="320" font-size="10" fill="#8a6100" transform="rotate(-90 634 320)" text-anchor="middle">UART  (USB pod, FTDI)</text>
+
+  <text x="480" y="618" text-anchor="middle" fill="#555" font-size="12">Black/purple arrows: build and download path.  Yellow arrows: results coming back as text over the UART.</text>
+  <text x="480" y="634" text-anchor="middle" fill="#1565c0" font-size="12">Dashed blue arrow: the comparison script re-runs the same Nengo simulation (fixed seeds) as its answer key.</text>
+</svg>
