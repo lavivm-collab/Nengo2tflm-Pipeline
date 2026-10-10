@@ -12,14 +12,19 @@
 //   plus: reload between networks, the size check (status register), and a negative control that
 //   proves the comparison can fail.
 //
-// Build + run on the VM (needs only g++ and the Vitis HLS headers):
-//   g++ -std=c++14 -DENABLE_PES=0 -I$HLS/include -I$HLS/include/etc -I<dir of accel_cases.h> \
-//       network.cpp network_tb.cpp -o tb && ./tb
+// Run it with Vitis HLS C-simulation: see run_csim.tcl next to this file. (A plain g++ build does not
+// link, because hls::expf / hls::expm1f / hls::log1pf come from the HLS tool's own libraries.)
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 
+// Two references, same networks: Nengo as usually run (float64, the default) and Nengo run in 32-bit
+// precision (nengo.rc, -DACCEL_FLOAT32_REF), the like-for-like reference for a float32 core.
+#ifdef ACCEL_FLOAT32_REF
+#include "accel_cases_f32.h"
+#else
 #include "accel_cases.h"
+#endif
 
 #ifndef ENABLE_PES
 #define ENABLE_PES 0
@@ -125,13 +130,19 @@ static Result run_case(const AccelCase& c, bool reload) {
 // Pass thresholds: float32 arithmetic against Nengo's float64 differs by rounding only; a wrong
 // spike moves a decoded value by far more than these.
 //
-// kVoltTol is NOT tight on purpose. It started at 1e-5 and the first run showed 4.8e-5 (slow_dt)
-// and 1.3e-5 (ens30_5d). An independent float32 NumPy copy of this algorithm deviates from Nengo by
-// the same amount (1.3e-5 and 4.8e-5..1.1e-4) at the same spots: a neuron with J ~ 1 on the step
-// right after a spike, where t_spike = dt + tau_rc*log1p(-(v-1)/(J-1)) divides by J-1 and the
-// float32 error is amplified, then decays through the leak. So 2e-4 covers float32 conditioning,
-// while spikes (exact, no flips allowed) and the outputs (1e-5) stay strict.
-static const double kAmpTol = 1e-6, kVoltTol = 2e-4, kDecTol = 1e-4, kOutTol = 1e-5;
+// kVoltTol depends on the reference. Against float64 Nengo it is 2e-4: the first run showed 4.8e-5
+// (slow_dt) and 1.3e-5 (ens30_5d), and an independent float32 NumPy copy of this algorithm deviates
+// from float64 Nengo by the same amount (1.3e-5 and 4.8e-5..1.1e-4) at the same spots: a neuron with
+// J ~ 1 on the step right after a spike, where t_spike = dt + tau_rc*log1p(-(v-1)/(J-1)) divides by
+// J-1 and the float32 error is amplified, then decays through the leak. Against float32 Nengo the
+// same core is within 8e-6, so the tolerance is 2e-5. Spikes (exact, no flips) and the outputs
+// (1e-5) are strict in both.
+#ifdef ACCEL_FLOAT32_REF
+static const double kVoltTol = 2e-5;
+#else
+static const double kVoltTol = 2e-4;
+#endif
+static const double kAmpTol = 1e-6, kDecTol = 1e-4, kOutTol = 1e-5;
 
 static bool passes(const Result& r) {
   return r.bad_status == 0 && r.flips == 0 && r.amp_err <= kAmpTol && r.v_err <= kVoltTol &&
@@ -177,8 +188,13 @@ static int test_status(const AccelCase& c) {
 
 int main() {
   int failures = 0;
-  std::printf("Accelerator core vs Nengo (thresholds: amp %.0e, volt %.0e, decoded %.0e, filtered %.0e)\n\n",
-              kAmpTol, kVoltTol, kDecTol, kOutTol);
+#ifdef ACCEL_FLOAT32_REF
+  const char* precision = "float32";
+#else
+  const char* precision = "float64";
+#endif
+  std::printf("Accelerator core vs Nengo run in %s precision (thresholds: amp %.0e, volt %.0e, decoded %.0e, filtered %.0e)\n\n",
+              precision, kAmpTol, kVoltTol, kDecTol, kOutTol);
 
   std::printf("1. every case, reload at the first step of each (the core keeps weights between calls):\n");
   for (int i = 0; i < kNumAccelCases; ++i) {
