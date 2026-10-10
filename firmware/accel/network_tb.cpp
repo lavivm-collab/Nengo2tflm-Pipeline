@@ -1,0 +1,205 @@
+// C-simulation testbench for the LIF accelerator core (network.cpp, top function my_network).
+//
+// It plays the part of the MicroBlaze driver: lays the weights out in "memory", zeroes the state
+// arrays, writes one input per timestep, calls the core once per timestep, and compares what the
+// core wrote to its output arrays with what Nengo produced (firmware/generated/accel_cases.h,
+// from src/make_accel_reference_data.py).
+//
+//   per timestep, per case:  spikes   (must match Nengo exactly, amplitude 1/dt)
+//                            voltage  (after the step)
+//                            decoded  (spikes times decoders, before the synapse)
+//                            filtered (Nengo's output, i.e. after the synapse with its 1-step delay)
+//   plus: reload between networks, the size check (status register), and a negative control that
+//   proves the comparison can fail.
+//
+// Build + run on the VM (needs only g++ and the Vitis HLS headers):
+//   g++ -std=c++14 -DENABLE_PES=0 -I$HLS/include -I$HLS/include/etc -I<dir of accel_cases.h> \
+//       network.cpp network_tb.cpp -o tb && ./tb
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#include "accel_cases.h"
+
+#ifndef ENABLE_PES
+#define ENABLE_PES 0
+#endif
+#if ENABLE_PES
+#error "this testbench drives the inference-only build (ENABLE_PES=0)"
+#endif
+
+#define NEURONS_CAPACITY 32
+#define MAX_DIM 128
+
+// The core, exactly as declared in network.cpp (ENABLE_PES == 0).
+void my_network(
+    float input_vec[MAX_DIM],
+    float voltage_out[NEURONS_CAPACITY],
+    float spikes_out[NEURONS_CAPACITY],
+    float decoded_vec[MAX_DIM],
+    float filtered_vec[MAX_DIM],
+    volatile float *encoders_addr,
+    volatile float *decoders_addr,
+    volatile float *decoders_fb_addr,
+    volatile float *bias_addr,
+    float previous_voltage[NEURONS_CAPACITY],
+    float refractory_time[NEURONS_CAPACITY],
+    float filtered[MAX_DIM],
+    int n_neurons, int dim, float dt, float tau_rc, float tau_ref, float min_voltage,
+    float tau_synapse, bool pes_learn, float learning_rate, float pre_synapse, bool feedback,
+    bool fb_transform, float tau_fb, bool reload, int *status);
+
+// What lives outside the core: the AXI-Lite windows (inputs/outputs/state) and the memory the
+// m_axi pointers point into (weights).
+static float in_vec[MAX_DIM], v_out[NEURONS_CAPACITY], s_out[NEURONS_CAPACITY];
+static float dec_vec[MAX_DIM], filt_vec[MAX_DIM];
+static float state_v[NEURONS_CAPACITY], state_rt[NEURONS_CAPACITY], state_f[MAX_DIM];
+static float w_enc[NEURONS_CAPACITY * MAX_DIM], w_dec[NEURONS_CAPACITY * MAX_DIM];
+static float w_dec_fb[NEURONS_CAPACITY * MAX_DIM], w_bias[NEURONS_CAPACITY];
+
+// Layouts the core expects (see its "if (build)" block):
+//   encoders_addr[n * dim + d]        decoders_addr[d * n_neurons + n]        bias_addr[n]
+static void load_weights(const AccelCase& c) {
+  memset(w_enc, 0, sizeof(w_enc));
+  memset(w_dec, 0, sizeof(w_dec));
+  memset(w_bias, 0, sizeof(w_bias));
+  memcpy(w_enc, c.enc, sizeof(float) * c.n * c.dims);
+  memcpy(w_dec, c.dec, sizeof(float) * c.dims * c.n);
+  memcpy(w_bias, c.bias, sizeof(float) * c.n);
+}
+
+// What the driver must do before a new run: neuron voltages, refractory timers and the synapse
+// state start at zero (these are the three state windows of the core).
+static void reset_state() {
+  memset(state_v, 0, sizeof(state_v));
+  memset(state_rt, 0, sizeof(state_rt));
+  memset(state_f, 0, sizeof(state_f));
+}
+
+static int call_core(int n, int dims, float dt, float tau_rc, float tau_ref, float tau_syn,
+                     bool reload) {
+  int status = -1;
+  my_network(in_vec, v_out, s_out, dec_vec, filt_vec, w_enc, w_dec, w_dec_fb, w_bias, state_v,
+             state_rt, state_f, n, dims, dt, tau_rc, tau_ref, /*min_voltage=*/0.0f, tau_syn,
+             /*pes_learn=*/false, 0.0f, 0.0f, /*feedback=*/false, /*fb_transform=*/false, 0.0f,
+             reload, &status);
+  return status;
+}
+
+struct Result {
+  int spikes_expected = 0, flips = 0, bad_status = 0;
+  double amp_err = 0, v_err = 0, dec_err = 0, out_err = 0;
+  double out_range = 0;
+};
+
+static Result run_case(const AccelCase& c, bool reload) {
+  Result r;
+  load_weights(c);
+  reset_state();
+  for (int step = 0; step < c.steps; ++step) {
+    for (int d = 0; d < c.dims; ++d) in_vec[d] = c.x[step * c.dims + d];
+    if (call_core(c.n, c.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, reload && step == 0) != 0)
+      ++r.bad_status;
+    for (int i = 0; i < c.n; ++i) {
+      const float want = c.spikes[step * c.n + i];
+      const float got = s_out[i];
+      if (want > 0.0f) ++r.spikes_expected;
+      if ((want > 0.0f) != (got > 0.0f)) {
+        ++r.flips;
+      } else if (want > 0.0f) {
+        r.amp_err = fmax(r.amp_err, fabs(got - want) / want);
+      }
+      r.v_err = fmax(r.v_err, fabs(v_out[i] - c.voltage[step * c.n + i]));
+    }
+    for (int d = 0; d < c.dims; ++d) {
+      r.dec_err = fmax(r.dec_err, fabs(dec_vec[d] - c.decoded[step * c.dims + d]));
+      const double e = fabs(filt_vec[d] - c.out[step * c.dims + d]);
+      // written so that a NaN counts as a big error
+      r.out_err = (e <= r.out_err) ? r.out_err : (e == e ? e : 1e30);
+      r.out_range = fmax(r.out_range, fabs(c.out[step * c.dims + d]));
+    }
+  }
+  return r;
+}
+
+// Pass thresholds: float32 arithmetic against Nengo's float64 differs by rounding only; a wrong
+// spike moves a decoded value by far more than these.
+//
+// kVoltTol is NOT tight on purpose. It started at 1e-5 and the first run showed 4.8e-5 (slow_dt)
+// and 1.3e-5 (ens30_5d). An independent float32 NumPy copy of this algorithm deviates from Nengo by
+// the same amount (1.3e-5 and 4.8e-5..1.1e-4) at the same spots: a neuron with J ~ 1 on the step
+// right after a spike, where t_spike = dt + tau_rc*log1p(-(v-1)/(J-1)) divides by J-1 and the
+// float32 error is amplified, then decays through the leak. So 2e-4 covers float32 conditioning,
+// while spikes (exact, no flips allowed) and the outputs (1e-5) stay strict.
+static const double kAmpTol = 1e-6, kVoltTol = 2e-4, kDecTol = 1e-4, kOutTol = 1e-5;
+
+static bool passes(const Result& r) {
+  return r.bad_status == 0 && r.flips == 0 && r.amp_err <= kAmpTol && r.v_err <= kVoltTol &&
+         r.dec_err <= kDecTol && r.out_err <= kOutTol;
+}
+
+static void print_result(const AccelCase& c, const Result& r) {
+  std::printf("%-12s n=%-2d dims=%-2d steps=%-4d spikes=%-5d | flips %d  amp %.1e  volt %.1e  "
+              "decoded %.1e  filtered %.1e  (range +-%.2f) -> %s\n",
+              c.name, c.n, c.dims, c.steps, r.spikes_expected, r.flips, r.amp_err, r.v_err,
+              r.dec_err, r.out_err, r.out_range, passes(r) ? "PASS" : "FAIL");
+}
+
+// The core must refuse sizes it was not built for, report why, and not touch its outputs.
+static int test_status(const AccelCase& c) {
+  int failures = 0;
+  load_weights(c);
+  reset_state();
+  struct { int n, dims, want; const char* what; } bad[] = {
+      {NEURONS_CAPACITY + 1, 1, 1, "n_neurons = capacity + 1"},
+      {0, 1, 1, "n_neurons = 0"},
+      {-3, 1, 1, "n_neurons < 0"},
+      {2, MAX_DIM + 1, 2, "dim = max + 1"},
+      {2, 0, 2, "dim = 0"},
+  };
+  for (const auto& b : bad) {
+    for (int i = 0; i < NEURONS_CAPACITY; ++i) s_out[i] = v_out[i] = -777.0f;
+    const int st = call_core(b.n, b.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, true);
+    bool untouched = true;
+    for (int i = 0; i < NEURONS_CAPACITY; ++i) untouched &= (s_out[i] == -777.0f && v_out[i] == -777.0f);
+    const bool ok = st == b.want && untouched;
+    std::printf("  status %-26s -> %d (want %d), outputs untouched: %s  %s\n", b.what, st, b.want,
+                untouched ? "yes" : "NO", ok ? "ok" : "FAIL");
+    failures += !ok;
+  }
+  // and a valid call afterwards works again and reports 0
+  for (int d = 0; d < c.dims; ++d) in_vec[d] = c.x[d];
+  const int st = call_core(c.n, c.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, true);
+  std::printf("  status valid call afterwards       -> %d (want 0)  %s\n", st, st == 0 ? "ok" : "FAIL");
+  failures += st != 0;
+  return failures;
+}
+
+int main() {
+  int failures = 0;
+  std::printf("Accelerator core vs Nengo (thresholds: amp %.0e, volt %.0e, decoded %.0e, filtered %.0e)\n\n",
+              kAmpTol, kVoltTol, kDecTol, kOutTol);
+
+  std::printf("1. every case, reload at the first step of each (the core keeps weights between calls):\n");
+  for (int i = 0; i < kNumAccelCases; ++i) {
+    const Result r = run_case(kAccelCases[i], /*reload=*/true);
+    print_result(kAccelCases[i], r);
+    failures += !passes(r);
+  }
+
+  std::printf("\n2. negative control: run '%s' right after '%s' WITHOUT reload. The core still holds\n"
+              "   the previous network's weights, so this must fail (if it passed, the test would be blind):\n",
+              kAccelCases[1].name, kAccelCases[0].name);
+  run_case(kAccelCases[0], true);
+  const Result stale = run_case(kAccelCases[1], /*reload=*/false);
+  print_result(kAccelCases[1], stale);
+  const bool detected = !passes(stale);
+  std::printf("   mismatch detected: %s\n", detected ? "yes (good)" : "NO - the test cannot see stale weights");
+  failures += !detected;
+
+  std::printf("\n3. size check and status register:\n");
+  failures += test_status(kAccelCases[0]);
+
+  std::printf("\n%s (%d failed checks)\n", failures == 0 ? "TESTBENCH: PASS" : "TESTBENCH: FAIL", failures);
+  return failures == 0 ? 0 : 1;
+}

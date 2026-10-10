@@ -20,6 +20,11 @@
 #define UF2 4
 #define UF_PES 4
 
+// 1 = Dolev's original behaviour with PES online learning, 0 = inference only (our build)
+#ifndef ENABLE_PES
+#define ENABLE_PES 0
+#endif
+
 /**
  * Neural network accelerator core for Ultra96 FPGA.
  *
@@ -39,16 +44,21 @@
  * 6. Feed back output (if feedback enabled)
  */
 void my_network(
-    hls::stream<hls::axis<float, 0, 0, 0>>& input_stream,
-    hls::stream<hls::axis<float, 0, 0, 0>>& error_stream,
-    hls::stream<hls::axis<float, 0, 0, 0>>& voltage_out_stream,
-    hls::stream<hls::axis<float, 0, 0, 0>>& spikes_out_stream,
-    hls::stream<hls::axis<float, 0, 0, 0>>& decoded_out_stream,
-    hls::stream<hls::axis<float, 0, 0, 0>>& filtered_out_stream,
+	float input_vec[MAX_DIM],
+#if ENABLE_PES
+	float error_vec[MAX_DIM],
+#endif
+	float voltage_out[NEURONS_CAPACITY],
+	float spikes_out[NEURONS_CAPACITY],
+	float decoded_vec[MAX_DIM],
+	float filtered_vec[MAX_DIM],
     volatile float *encoders_addr,
     volatile float *decoders_addr,
     volatile float *decoders_fb_addr,
     volatile float *bias_addr,
+    float previous_voltage[NEURONS_CAPACITY],
+    float refractory_time[NEURONS_CAPACITY],
+    float filtered[MAX_DIM],
     int n_neurons,
     int dim,
     float dt,
@@ -61,7 +71,9 @@ void my_network(
     float pre_synapse,
     bool feedback,
     bool fb_transform,
-    float tau_fb    
+    float tau_fb,
+    bool reload,
+    int *status
 ) { 
 #pragma HLS INTERFACE m_axi port=encoders_addr depth=NEURONS_CAPACITY*MAX_DIM offset=slave bundle=gmem
 #pragma HLS INTERFACE m_axi port=decoders_addr depth=NEURONS_CAPACITY*MAX_DIM offset=slave bundle=gmem
@@ -73,12 +85,14 @@ void my_network(
 // #pragma HLS INTERFACE m_axi port=expm1_tbl_addr depth=MAX_STEPS*NEURONS_CAPACITY bundle=gmem_tbl
 // #pragma HLS INTERFACE m_axi port=log1p_tbl_addr depth=MAX_STEPS*NEURONS_CAPACITY bundle=gmem_tbl
 
-#pragma HLS INTERFACE axis port=input_stream register_mode=off
-#pragma HLS INTERFACE axis port=voltage_out_stream register_mode=off
-#pragma HLS INTERFACE axis port=spikes_out_stream register_mode=off
-#pragma HLS INTERFACE axis port=decoded_out_stream register_mode=off
-#pragma HLS INTERFACE axis port=filtered_out_stream register_mode=off
-#pragma HLS INTERFACE axis port=error_stream register_mode=off
+#pragma HLS INTERFACE s_axilite port=input_vec
+#if ENABLE_PES
+#pragma HLS INTERFACE s_axilite port=error_vec
+#endif
+#pragma HLS INTERFACE s_axilite port=voltage_out
+#pragma HLS INTERFACE s_axilite port=spikes_out
+#pragma HLS INTERFACE s_axilite port=decoded_vec
+#pragma HLS INTERFACE s_axilite port=filtered_vec
 // #pragma HLS INTERFACE axis port=debug_stream register_mode=off
 // #pragma HLS INTERFACE axis port=J_stream register_mode=off
 // #pragma HLS INTERFACE axis port=tmp_stream register_mode=off
@@ -96,16 +110,29 @@ void my_network(
 #pragma HLS INTERFACE s_axilite port=feedback
 #pragma HLS INTERFACE s_axilite port=fb_transform
 #pragma HLS INTERFACE s_axilite port=tau_fb
+#pragma HLS INTERFACE s_axilite port=previous_voltage
+#pragma HLS INTERFACE s_axilite port=refractory_time
+#pragma HLS INTERFACE s_axilite port=filtered
+#pragma HLS INTERFACE s_axilite port=reload
+#pragma HLS INTERFACE s_axilite port=status
 #pragma HLS INTERFACE s_axilite port=return
 #pragma HLS pipeline off
+
+// Refuse sizes the core was not built for, instead of indexing past its arrays.
+if (n_neurons < 1 || n_neurons > NEURONS_CAPACITY) { *status = 1; return; }
+if (dim < 1 || dim > MAX_DIM)                      { *status = 2; return; }
+*status = 0;
 
 // One-time initialization flag
 static bool build = true;
 
 // Static state arrays (preserved across calls)
-    static float encoders[NEURONS_CAPACITY * MAX_DIM];
-    static float decoders[NEURONS_CAPACITY * MAX_DIM] = {0};
-    static float decoders_fb[NEURONS_CAPACITY * MAX_DIM] = {0};
+static float encoders[NEURONS_CAPACITY * MAX_DIM];
+static float decoders[NEURONS_CAPACITY * MAX_DIM] = {0};
+static float decoders_fb[NEURONS_CAPACITY * MAX_DIM] = {0};
+static float bias[NEURONS_CAPACITY];               // copy of the bias, loaded once in "if (build)"
+float J_input[NEURONS_CAPACITY];                   // input current, recomputed every timestep
+
 float spike[NEURONS_CAPACITY] = {0};
 float local_input[MAX_DIM];
 float local_error[MAX_DIM];
@@ -117,6 +144,7 @@ float decoded_fb_out[MAX_DIM] = {0};
 static float pes_pre_sig[NEURONS_CAPACITY] = {0};
 
 // Pre-computed constants
+static float inv_dt;
 static float inv_tau_rc;
 static float filt_alpha;
 static float pes_alpha;
@@ -125,8 +153,9 @@ static float pes_filt_alpha_b;
 static float fb_filt_alpha_a;
 static float fb_filt_alpha_b;
 
-if (build){
+if (build || reload){
     inv_tau_rc = 1.0f / tau_rc;
+    inv_dt = 1.0f / dt;
     // lif0 = -inv_tau_rc;
     // memcpy(max_rates, (const float*)max_rates_addr, NEURONS_CAPACITY*sizeof(float));
     // memcpy(intercepts, (const float*)intercepts_addr, NEURONS_CAPACITY*sizeof(float));
@@ -163,7 +192,7 @@ if (build){
         pes_alpha = -learning_rate * dt / n_neurons;
         if (pre_synapse > 0){           
             pes_filt_alpha_a =  hls::expf(-dt / pre_synapse);
-            pes_filt_alpha_b = 1.0f - pes_filt_alpha_a;
+            pes_filt_alpha_b = -hls::expm1f(-dt / pre_synapse);
         }
     }
     
@@ -181,28 +210,29 @@ if (build){
             }
         if (tau_fb > 0){           
             fb_filt_alpha_a =  hls::expf(-dt / tau_fb);
-            fb_filt_alpha_b = 1.0f - fb_filt_alpha_a;
+            fb_filt_alpha_b = -hls::expm1f(-dt / tau_fb);
         }
         // if (tau_fb > 0){
         //     fb_alpha = 1.0f - hls::expf(-dt / tau_fb);
         // }
     }
     if (tau_synapse > 0){
-        filt_alpha = 1.0f - hls::expf(-dt / tau_synapse);
+        filt_alpha = -hls::expm1f(-dt / tau_synapse);
     }
     
+    for (int i = 0; i < MAX_DIM; i++) local_fb[i] = 0.0f;               // feedback state
+    for (int i = 0; i < NEURONS_CAPACITY; i++) pes_pre_sig[i] = 0.0f;   // PES activity filter
     build = false;        
 }
 
 
-hls::axis<float, 0, 0, 0> input_data, error_data, voltage_stream, spike_stream, decoded_stream, filtered_stream;
+
 
 if (feedback){
     input_fb_sum_loop: for (int i = 0; i < dim; i++){
         #pragma HLS LOOP_TRIPCOUNT min = MAX_DIM max = MAX_DIM
         #pragma HLS PIPELINE II=1
-        input_data = input_stream.read();
-        local_input[i] = input_data.data + local_fb[i];
+    	local_input[i] = input_vec[i] + local_fb[i];
         if (i == dim - 1){
             break;     
         }
@@ -211,8 +241,7 @@ if (feedback){
     input_read_loop: for (int i = 0; i < dim; i++){
         #pragma HLS LOOP_TRIPCOUNT min = MAX_DIM max = MAX_DIM
         #pragma HLS PIPELINE II=1
-        input_data = input_stream.read();
-        local_input[i] = input_data.data;
+    	local_input[i] = input_vec[i];
         if (i == dim - 1){
             break;     
         }
@@ -327,7 +356,7 @@ for (int neuron_id = 0; neuron_id < n_neurons; neuron_id++) {
     // float logterm_debug = -1.0f;
     
     if (v > 1.0f) {
-        s = 1000.0f;
+        s = inv_dt;
         float frac    = -((v - 1.0f) / (J - 1.0f));
         float logterm = hls::log1pf(frac);
         // float logterm = log1p_step[neuron_id];
@@ -370,7 +399,7 @@ decoding_dim_loop:
     }
 }
 
-
+#if ENABLE_PES
 if (pes_learn){
     pes_pre_flit_loop:
     if (pre_synapse > 0){
@@ -394,8 +423,7 @@ if (pes_learn){
     error_stream_loop: for (int i = 0; i < dim; i++){
         #pragma HLS LOOP_TRIPCOUNT min = MAX_DIM max = MAX_DIM
         #pragma HLS PIPELINE II=1
-        error_data = error_stream.read();
-        local_error[i] = error_data.data;
+        local_error[i] = error_vec[i];
         if (i == dim - 1){
             break;     
         }
@@ -436,7 +464,7 @@ if (pes_learn){
         }
     }
 }
-
+#endif
 
 if (feedback) {
     if (!pes_learn && !fb_transform) {
@@ -488,64 +516,29 @@ if (feedback) {
         } 
     }
 }
-
-voltage_stream.keep = 0b1111;
-voltage_stream.strb = 0b0000;
-
-spike_stream.keep = 0b1111;
-spike_stream.strb = 0b0000;
-
-spike_stream.last   = 0;
-voltage_stream.last = 0;
         
-out_write_loop:for (int neuron_id = 0; neuron_id < n_neurons; neuron_id++){
+out_write_loop:
+for (int neuron_id = 0; neuron_id < n_neurons; neuron_id++){
     #pragma HLS LOOP_TRIPCOUNT min=1 max=NEURONS_CAPACITY
     #pragma HLS PIPELINE II=1
-    if (neuron_id == n_neurons - 1){
-        spike_stream.last   = 1;
-        voltage_stream.last = 1;        
-    }
-    spike_stream.data = spike[neuron_id];
-    spikes_out_stream.write(spike_stream);
-
-    voltage_stream.data = previous_voltage[neuron_id];
-    voltage_out_stream.write(voltage_stream);
+    spikes_out[neuron_id]  = spike[neuron_id];
+    voltage_out[neuron_id] = previous_voltage[neuron_id];
 }
 
-
-decoded_stream.keep = 0b1111;
-decoded_stream.strb = 0b0000;
-decoded_stream.last = 0;
-
-decoded_out_write_loop:for (int i = 0; i < dim; i++){
+decoded_out_write_loop:
+for (int i = 0; i < dim; i++){
     #pragma HLS LOOP_TRIPCOUNT min=1 max=MAX_DIM
     #pragma HLS PIPELINE II=1
-
-    if (i == dim - 1){
-        decoded_stream.last   = 1;  
-    }
-
-    decoded_stream.data = decoded_out[i];
-    decoded_out_stream.write(decoded_stream);
-
+    decoded_vec[i] = decoded_out[i];
 }
 
-filtered_stream.keep = 0b1111;
-filtered_stream.strb = 0b0000;
-filtered_stream.last = 0;
-
+// This copies the state BEFORE this step's update (the update comes right after, at the end of the
+// function). That is Nengo's one-timestep synapse delay, so this is the value to compare with Nengo.
 filtered_out_write_loop:
 for (int i = 0; i < dim; i++) {
     #pragma HLS LOOP_TRIPCOUNT min=1 max=MAX_DIM
     #pragma HLS PIPELINE II=1
-
-    if (i == dim - 1){
-        filtered_stream.last   = 1;   
-    }
-
-
-    filtered_stream.data = filtered[i];
-    filtered_out_stream.write(filtered_stream);
+    filtered_vec[i] = (tau_synapse > 0) ? filtered[i] : decoded_out[i];
 }
 
 
