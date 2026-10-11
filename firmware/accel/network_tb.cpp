@@ -36,6 +36,16 @@
 #define NEURONS_CAPACITY 32
 #define MAX_DIM 128
 
+// RTL co-simulation is slow (one RTL simulation per call): -DACCEL_MAX_STEPS=N runs only the first N
+// timesteps of each case and skips the negative control. The default runs everything.
+#ifndef ACCEL_MAX_STEPS
+#define ACCEL_MAX_STEPS 1000000
+#endif
+// -DACCEL_MAX_CASES=N runs only the first N cases; -DACCEL_DEBUG prints the first steps of every case.
+#ifndef ACCEL_MAX_CASES
+#define ACCEL_MAX_CASES 1000
+#endif
+
 // The core, exactly as declared in network.cpp (ENABLE_PES == 0).
 void my_network(
     float input_vec[MAX_DIM],
@@ -92,7 +102,7 @@ static int call_core(int n, int dims, float dt, float tau_rc, float tau_ref, flo
 }
 
 struct Result {
-  int spikes_expected = 0, flips = 0, bad_status = 0;
+  int steps_run = 0, spikes_expected = 0, flips = 0, bad_status = 0;
   double amp_err = 0, v_err = 0, dec_err = 0, out_err = 0;
   double out_range = 0;
 };
@@ -101,7 +111,8 @@ static Result run_case(const AccelCase& c, bool reload) {
   Result r;
   load_weights(c);
   reset_state();
-  for (int step = 0; step < c.steps; ++step) {
+  r.steps_run = c.steps < ACCEL_MAX_STEPS ? c.steps : ACCEL_MAX_STEPS;
+  for (int step = 0; step < r.steps_run; ++step) {
     for (int d = 0; d < c.dims; ++d) in_vec[d] = c.x[step * c.dims + d];
     if (call_core(c.n, c.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, reload && step == 0) != 0)
       ++r.bad_status;
@@ -116,6 +127,16 @@ static Result run_case(const AccelCase& c, bool reload) {
       }
       r.v_err = fmax(r.v_err, fabs(v_out[i] - c.voltage[step * c.n + i]));
     }
+#ifdef ACCEL_DEBUG
+    if (step < 40) {
+      int sp = 0;
+      for (int i = 0; i < c.n; ++i) sp += s_out[i] > 0.0f;
+      std::printf("  dbg %s step %2d: spikes got %d  decoded[0] want % .5f got % .5f | filtered[0] want % .5f got % .5f\n",
+                  c.name, step, sp, c.decoded[step * c.dims], dec_vec[0], c.out[step * c.dims], filt_vec[0]);
+      std::printf("      decoded_vec[0..4] = % .5f % .5f % .5f % .5f % .5f   spikes_out[0..1] = % .1f % .1f\n",
+                  dec_vec[0], dec_vec[1], dec_vec[2], dec_vec[3], dec_vec[4], s_out[0], s_out[1]);
+    }
+#endif
     for (int d = 0; d < c.dims; ++d) {
       r.dec_err = fmax(r.dec_err, fabs(dec_vec[d] - c.decoded[step * c.dims + d]));
       const double e = fabs(filt_vec[d] - c.out[step * c.dims + d]);
@@ -152,15 +173,35 @@ static bool passes(const Result& r) {
 static void print_result(const AccelCase& c, const Result& r) {
   std::printf("%-12s n=%-2d dims=%-2d steps=%-4d spikes=%-5d | flips %d  amp %.1e  volt %.1e  "
               "decoded %.1e  filtered %.1e  (range +-%.2f) -> %s\n",
-              c.name, c.n, c.dims, c.steps, r.spikes_expected, r.flips, r.amp_err, r.v_err,
+              c.name, c.n, c.dims, r.steps_run, r.spikes_expected, r.flips, r.amp_err, r.v_err,
               r.dec_err, r.out_err, r.out_range, passes(r) ? "PASS" : "FAIL");
 }
 
 // The core must refuse sizes it was not built for, report why, and not touch its outputs.
+//
+// "Not touched" is checked against a snapshot of real outputs, not a sentinel value: in RTL
+// co-simulation the output-only arrays are not downloaded into the RTL, so a sentinel written by the
+// testbench never reaches it, and the wrapper copies the RTL's own contents back after the call.
 static int test_status(const AccelCase& c) {
   int failures = 0;
   load_weights(c);
   reset_state();
+  // run until the first spike so the output arrays hold something that is not all zeros
+  int first_spike_step = -1;
+  for (int step = 0; step < c.steps && first_spike_step < 0; ++step) {
+    for (int d = 0; d < c.dims; ++d) in_vec[d] = c.x[step * c.dims + d];
+    call_core(c.n, c.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, step == 0);
+    for (int i = 0; i < c.n; ++i) if (s_out[i] > 0.0f) first_spike_step = step;
+  }
+  if (first_spike_step < 0) {
+    std::printf("  status check needs a case with a spike\n");
+    return 1;
+  }
+  float snap_s[NEURONS_CAPACITY], snap_v[NEURONS_CAPACITY], snap_d[MAX_DIM], snap_f[MAX_DIM];
+  memcpy(snap_s, s_out, sizeof(snap_s));
+  memcpy(snap_v, v_out, sizeof(snap_v));
+  memcpy(snap_d, dec_vec, sizeof(snap_d));
+  memcpy(snap_f, filt_vec, sizeof(snap_f));
   struct { int n, dims, want; const char* what; } bad[] = {
       {NEURONS_CAPACITY + 1, 1, 1, "n_neurons = capacity + 1"},
       {0, 1, 1, "n_neurons = 0"},
@@ -169,10 +210,11 @@ static int test_status(const AccelCase& c) {
       {2, 0, 2, "dim = 0"},
   };
   for (const auto& b : bad) {
-    for (int i = 0; i < NEURONS_CAPACITY; ++i) s_out[i] = v_out[i] = -777.0f;
     const int st = call_core(b.n, b.dims, c.dt, c.tau_rc, c.tau_ref, c.tau_syn, true);
-    bool untouched = true;
-    for (int i = 0; i < NEURONS_CAPACITY; ++i) untouched &= (s_out[i] == -777.0f && v_out[i] == -777.0f);
+    const bool untouched = memcmp(snap_s, s_out, sizeof(snap_s)) == 0 &&
+                           memcmp(snap_v, v_out, sizeof(snap_v)) == 0 &&
+                           memcmp(snap_d, dec_vec, sizeof(snap_d)) == 0 &&
+                           memcmp(snap_f, filt_vec, sizeof(snap_f)) == 0;
     const bool ok = st == b.want && untouched;
     std::printf("  status %-26s -> %d (want %d), outputs untouched: %s  %s\n", b.what, st, b.want,
                 untouched ? "yes" : "NO", ok ? "ok" : "FAIL");
@@ -197,12 +239,13 @@ int main() {
               precision, kAmpTol, kVoltTol, kDecTol, kOutTol);
 
   std::printf("1. every case, reload at the first step of each (the core keeps weights between calls):\n");
-  for (int i = 0; i < kNumAccelCases; ++i) {
+  for (int i = 0; i < kNumAccelCases && i < ACCEL_MAX_CASES; ++i) {
     const Result r = run_case(kAccelCases[i], /*reload=*/true);
     print_result(kAccelCases[i], r);
     failures += !passes(r);
   }
 
+#if ACCEL_MAX_STEPS >= 1000000
   std::printf("\n2. negative control: run '%s' right after '%s' WITHOUT reload. The core still holds\n"
               "   the previous network's weights, so this must fail (if it passed, the test would be blind):\n",
               kAccelCases[1].name, kAccelCases[0].name);
@@ -212,6 +255,9 @@ int main() {
   const bool detected = !passes(stale);
   std::printf("   mismatch detected: %s\n", detected ? "yes (good)" : "NO - the test cannot see stale weights");
   failures += !detected;
+#else
+  std::printf("\n2. negative control skipped (limited run, -DACCEL_MAX_STEPS=%d)\n", ACCEL_MAX_STEPS);
+#endif
 
   std::printf("\n3. size check and status register:\n");
   failures += test_status(kAccelCases[0]);
