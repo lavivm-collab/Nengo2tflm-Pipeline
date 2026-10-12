@@ -12,6 +12,7 @@ checks only read them (script: `claude/scratch/check_user_ip.py` on the VM).
 | top function in their project | `lif_accel` |
 | their C synthesis (solution `LifAccel`) | BRAM18 64, DSP 66, FF 23,517, LUT 22,948 — same as my verified run |
 | exported archive (`HLS_nengo/ip_export/export.zip`) vs the one inside the Vivado project (`proj_ips/LifAccel/export.zip`) | identical (md5 `2f687d23…`, 442,276 bytes) |
+| RTL of their export vs my earlier export of the same core (renamed `my_network`→`lif_accel`) | 69 HDL files each; 62 files byte-identical after the rename; the other 7 have the same token count and differ only in compiler-numbered internal names (`tmp_11_reg` vs `tmp_64_reg`, truncated memory names) — i.e. the same design regenerated from a source that differs by names. (Not a formal equivalence proof; the proof is the identical source, the identical C-synthesis numbers, and the RTL co-simulation I ran on this source.) |
 | IP identity | `xilinx.com:hls:lif_accel:1.0`; interfaces `s_axi_control` (slave, 64 KB), `m_axi_gmem` (master), `ap_clk`, `ap_rst_n`, `interrupt` |
 | register map of their IP driver (`xlif_accel_hw.h`) vs the map the firmware was generated from | 40 registers each, 0 differences |
 
