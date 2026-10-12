@@ -99,6 +99,7 @@ Not yet carried by the converter: synapses on plain (non-`Hardware`) `Connection
 src/
   converter.py                Nengo -> Keras -> TFLite conversion pipeline
   make_reference_data.py       Nengo ground truth + converted model -> firmware/generated/
+  check_fusion.py              Checks the LIF-ensemble fusion pass against real Nengo networks
   two_neurons.py               Example / integration script (1D)
   two_neurons_2d.py            Same example with a 2D ensemble
   layers/
@@ -107,9 +108,11 @@ src/
     synapse.py                  HardwareConnection + SynapseFilterLayer
   dest/                        Generated .tflite output, gitignored
 firmware/
-  snn_kernels/                 snn_math.h + the two TFLM kernels (shared by every target)
-  host_test/                   Kernel-level test against Nengo, runs on a normal computer
+  snn_kernels/                 snn_math.h + the TFLM kernels (shared by every target), incl. the fused LIFEnsembleAccel
+  accel/                       The LIF accelerator core (HLS), its testbench, scripts, bare-metal board test
+  host_test/                   Kernel-level test against Nengo, and the TFLM+accelerator host test
   verify_app/                  On-device PASS/FAIL check (main.cc)
+  accel_verify_app/            On-device check of the fused op, software vs accelerator core
   vitis/                       Tcl to create, build and run the MicroBlaze app headlessly
   generated/                   Reference data and model bytes, gitignored
 ```
@@ -133,7 +136,10 @@ No `requirements.txt` exists yet — install the packages above into your enviro
 - ✅ **Phase 2b — On-device verification**: `firmware/verify_app` runs the converter's real
   `.tflite` on the MicroBlaze of the Ultra96-V2 and reproduces Nengo's output for a 2-neuron and a
   50-neuron 2-D network (max error below 1e-6 against a 1e-3 tolerance).
-- ⏳ **Phase 3 — Microkernel optimization**: RISC-V vector-extension / MMIO-accelerator profiling.
+- ✅ **Phase 3a — LIF accelerator in the TFLM flow, verified off-device**: the converter can fuse each ensemble into one
+  `LIFEnsembleAccel` op and a kernel runs it on the accelerator core (software or hardware backend); see
+  [docs/accel_tflm_integration](docs/accel_tflm_integration/README.md). Board run pending.
+- ⏳ **Phase 3b — Microkernel optimization**: RISC-V vector-extension / MMIO-accelerator profiling.
 
 ## Constraints for downstream (embedded) implementation
 
