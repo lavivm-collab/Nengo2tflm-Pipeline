@@ -78,6 +78,27 @@ inline bool ParseSynapseOptions(const uint8_t* buf, size_t len, SynapseParams* p
   return p->tau > 0.0f && p->dt > 0.0f;
 }
 
+// The constants of a fused ensemble op (LIFEnsembleAccel): the LIF constants plus the synapse time constant.
+struct EnsembleParams {
+  float tau_rc;
+  float tau_ref;
+  float v_threshold;
+  float dt;
+  float tau;       // synapse
+};
+
+inline bool ParseEnsembleOptions(const uint8_t* buf, size_t len, EnsembleParams* p) {
+  flexbuffers::Map map = flexbuffers::Map::EmptyMap();
+  if (!internal::OpenMap(buf, len, &map)) return false;
+  if (!internal::ReadFloat(map, "tau_rc", &p->tau_rc) || !internal::ReadFloat(map, "tau_ref", &p->tau_ref) ||
+      !internal::ReadFloat(map, "v_threshold", &p->v_threshold) || !internal::ReadFloat(map, "dt", &p->dt) ||
+      !internal::ReadFloat(map, "tau", &p->tau)) {
+    return false;
+  }
+  return p->tau_rc > 0.0f && p->tau_ref >= 0.0f && p->dt > 0.0f && p->tau > 0.0f &&
+         p->v_threshold > -1e30f && p->v_threshold < 1e30f;
+}
+
 // One timestep of n independent LIF neurons. `J` is the input current, `voltage` and
 // `refractory_time` the persistent per-neuron state (start at zero), `spikes_out` receives
 // amplitude/dt on a spike and 0 otherwise - the units the decoders were solved against.
