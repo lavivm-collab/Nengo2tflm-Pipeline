@@ -27,11 +27,11 @@ fi
 xsct "$HERE/$RUN_TCL"
 echo "program started, waiting for the result on the UART (up to ${TIMEOUT}s)..."
 for ((t = 0; t < TIMEOUT; t += 5)); do
-  if grep -qE "^RESULT: (PASS|FAIL)" "$LOG" 2>/dev/null; then break; fi
+  if grep -qE "RESULT: (PASS|FAIL)" "$LOG" 2>/dev/null; then break; fi
   sleep 5
 done
 sleep 3
 kill "$CAT" 2>/dev/null
 [ -n "$HWS" ] && kill "$HWS" 2>/dev/null
 echo "UART log: $LOG"
-grep -E "^RESULT:" "$LOG" || echo "no result line yet (timeout?)"
+grep -E "RESULT:" "$LOG" || echo "no result line yet (timeout?)"
