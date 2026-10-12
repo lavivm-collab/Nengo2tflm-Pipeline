@@ -186,6 +186,11 @@ static void ZeroWindow(uint32_t base, int words) {
 // First call: tell the core where the weights are (it reads them itself, over its AXI master), set the constants, start
 // from zero state and make its first start load everything (reload = 1).
 static TfLiteStatus LoadCore(TfLiteContext* context, OpData* d, const float* enc, const float* bias, const float* dec) {
+  // the core's AXI master reads 32-bit words: a weight tensor that does not start on a word boundary would be read wrong
+  if ((reinterpret_cast<uintptr_t>(enc) | reinterpret_cast<uintptr_t>(dec) | reinterpret_cast<uintptr_t>(bias)) & 3u) {
+    TF_LITE_KERNEL_LOG(context, "LIFEnsembleAccel: a weight tensor is not 4-byte aligned");
+    return kTfLiteError;
+  }
   WrPtr(ACCEL_ADDR_ENCODERS_ADDR_DATA, enc);
   WrPtr(ACCEL_ADDR_DECODERS_ADDR_DATA, dec);
   WrPtr(ACCEL_ADDR_DECODERS_FB_ADDR_DATA, dec);  // feedback is off; any valid address will do
