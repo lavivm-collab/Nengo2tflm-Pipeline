@@ -1,7 +1,7 @@
 # C synthesis + RTL co-simulation of the accelerator core against Nengo, headless:
 #
 #   source /xilinx/Vitis_HLS/2022.2/settings64.sh
-#   cd <dir with network.cpp, network_tb.cpp, accel_cases.h and accel_cases_f32.h>
+#   cd <dir with lif_accel.cpp, lif_accel_tb.cpp, accel_cases.h and accel_cases_f32.h>
 #   vitis_hls -f run_cosim.tcl                     # reference: Nengo in float64
 #   ACCEL_REF=f32 vitis_hls -f run_cosim.tcl       # reference: Nengo in float32
 #
@@ -15,9 +15,9 @@ if {[info exists ::env(ACCEL_STEPS)]} { append extra " -DACCEL_MAX_STEPS=$::env(
 # ACCEL_EXTRA passes extra testbench flags, e.g. "-DACCEL_DEBUG -DACCEL_MAX_CASES=1"
 if {[info exists ::env(ACCEL_EXTRA)]} { append extra " $::env(ACCEL_EXTRA)" }
 open_project -reset cosim_proj
-set_top my_network
-add_files network.cpp -cflags "-DENABLE_PES=0"
-add_files -tb network_tb.cpp -cflags "-DENABLE_PES=0 $extra -I[pwd]"
+set_top lif_accel
+add_files lif_accel.cpp -cflags "-DENABLE_PES=0"
+add_files -tb lif_accel_tb.cpp -cflags "-DENABLE_PES=0 $extra -I[pwd]"
 add_files -tb accel_cases.h
 add_files -tb accel_cases_f32.h
 open_solution -reset sol -flow_target vivado

@@ -43,7 +43,7 @@
  * 5. Apply learning rule (if PES enabled)
  * 6. Feed back output (if feedback enabled)
  */
-void my_network(
+void lif_accel(
 	float input_vec[MAX_DIM],
 #if ENABLE_PES
 	float error_vec[MAX_DIM],
@@ -281,7 +281,7 @@ for (int d = 0; d < dim; d++) {
 
 encoding_dim_loop:
     for (int n = 0; n < n_neurons; n += UF1) {
-        #pragma HLS LOOP_TRIPCOUNT min=1 max=NEURONS_CAPACITY/UF1
+        #pragma HLS LOOP_TRIPCOUNT min=1 max=(NEURONS_CAPACITY+UF1-1)/UF1
         #pragma HLS PIPELINE II=1
     encoding_unroll:
         for (int u = 0; u < UF1; ++u) {
@@ -383,7 +383,7 @@ for (int n = 0; n < n_neurons; n++) {
 
 decoding_dim_loop:
     for (int d = 0; d < dim; d += UF2) {
-        #pragma HLS LOOP_TRIPCOUNT min=1 max=MAX_DIM/UF2
+        #pragma HLS LOOP_TRIPCOUNT min=1 max=(MAX_DIM+UF2-1)/UF2
         #pragma HLS PIPELINE II=1
     decoding_unroll:
         for (int u = 0; u < UF2; ++u) {
@@ -449,7 +449,7 @@ if (pes_learn){
 
     pes_update_loop_dim:
         for (int j = 0; j < dim; j += UF_PES) {
-            #pragma HLS LOOP_TRIPCOUNT min=1 max=MAX_DIM/UF_PES
+            #pragma HLS LOOP_TRIPCOUNT min=1 max=(MAX_DIM+UF_PES-1)/UF_PES
             #pragma HLS PIPELINE II=1
 
         pes_update_unroll:
@@ -483,7 +483,7 @@ if (feedback) {
 
         decoding_feedback_dim_loop:
             for (int d = 0; d < dim; d += UF2) {
-                #pragma HLS LOOP_TRIPCOUNT min=1 max=MAX_DIM/UF2
+                #pragma HLS LOOP_TRIPCOUNT min=1 max=(MAX_DIM+UF2-1)/UF2
                 #pragma HLS PIPELINE II=1
             decoding_feedback_unroll:
                 for (int u = 0; u < UF2; ++u) {

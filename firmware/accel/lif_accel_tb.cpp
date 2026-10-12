@@ -1,4 +1,4 @@
-// C-simulation testbench for the LIF accelerator core (network.cpp, top function my_network).
+// C-simulation testbench for the LIF accelerator core (lif_accel.cpp, top function lif_accel).
 //
 // It plays the part of the MicroBlaze driver: lays the weights out in "memory", zeroes the state
 // arrays, writes one input per timestep, calls the core once per timestep, and compares what the
@@ -46,8 +46,8 @@
 #define ACCEL_MAX_CASES 1000
 #endif
 
-// The core, exactly as declared in network.cpp (ENABLE_PES == 0).
-void my_network(
+// The core, exactly as declared in lif_accel.cpp (ENABLE_PES == 0).
+void lif_accel(
     float input_vec[MAX_DIM],
     float voltage_out[NEURONS_CAPACITY],
     float spikes_out[NEURONS_CAPACITY],
@@ -94,7 +94,7 @@ static void reset_state() {
 static int call_core(int n, int dims, float dt, float tau_rc, float tau_ref, float tau_syn,
                      bool reload) {
   int status = -1;
-  my_network(in_vec, v_out, s_out, dec_vec, filt_vec, w_enc, w_dec, w_dec_fb, w_bias, state_v,
+  lif_accel(in_vec, v_out, s_out, dec_vec, filt_vec, w_enc, w_dec, w_dec_fb, w_bias, state_v,
              state_rt, state_f, n, dims, dt, tau_rc, tau_ref, /*min_voltage=*/0.0f, tau_syn,
              /*pes_learn=*/false, 0.0f, 0.0f, /*feedback=*/false, /*fb_transform=*/false, 0.0f,
              reload, &status);
