@@ -23,12 +23,11 @@ uint32_t SnnBusAddress(const void* p);
 #include "xil_io.h"
 #include "xparameters.h"
 
-// Where the block design puts the core (its s_axi_control port); the BSP defines the XPAR_ name after the IP's name.
-#if defined(XPAR_LIF_ACCEL_0_S_AXI_CONTROL_BASEADDR)
-#define SNN_ACCEL_BASE XPAR_LIF_ACCEL_0_S_AXI_CONTROL_BASEADDR
-#elif defined(XPAR_MY_NETWORK_0_S_AXI_CONTROL_BASEADDR)
-#define SNN_ACCEL_BASE XPAR_MY_NETWORK_0_S_AXI_CONTROL_BASEADDR
-#else
+// The base address is NOT taken from the BSP: xparameters.h lists the core at the address the CORE'S OWN master port
+// sees it at (0x80020000, because the core's master segments still include its own control port), while the
+// MicroBlaze reaches it at 0xA0000000 (Address Editor: microblaze_0 > lif_accel_0). Using XPAR_..._BASEADDR would
+// make every access miss the core. Override with -DSNN_ACCEL_BASE=0x... if the block design changes.
+#ifndef SNN_ACCEL_BASE
 #define SNN_ACCEL_BASE 0xA0000000u
 #endif
 

@@ -23,13 +23,14 @@
 #include "accel_cases.h"      // Nengo ground truth + the weights (generated, see src/make_accel_reference_data.py)
 #include "lif_accel_regs.h"   // register offsets (generated from the IP's driver header)
 
-#if defined(XPAR_LIF_ACCEL_0_S_AXI_CONTROL_BASEADDR)
-#define ACCEL_BASE XPAR_LIF_ACCEL_0_S_AXI_CONTROL_BASEADDR
-#elif defined(XPAR_MY_NETWORK_0_S_AXI_CONTROL_BASEADDR)
-#define ACCEL_BASE XPAR_MY_NETWORK_0_S_AXI_CONTROL_BASEADDR
-#else
-#define ACCEL_BASE 0xA0000000u    // where the block design puts the core
+// The base address is NOT taken from the BSP: xparameters.h lists the core at the address the CORE'S OWN master port
+// sees it at (0x80020000, because the core's master segments still include its own control port), while the
+// MicroBlaze reaches it at 0xA0000000 (Address Editor: microblaze_0 > lif_accel_0). Using XPAR_..._BASEADDR would
+// make every access miss the core. Override with -DSNN_ACCEL_BASE=0x... if the block design changes.
+#ifndef SNN_ACCEL_BASE
+#define SNN_ACCEL_BASE 0xA0000000u
 #endif
+#define ACCEL_BASE SNN_ACCEL_BASE
 
 #ifndef ACCEL_MAX_STEPS           // -DACCEL_MAX_STEPS=N to run only the first N timesteps of each case
 #define ACCEL_MAX_STEPS 1000000

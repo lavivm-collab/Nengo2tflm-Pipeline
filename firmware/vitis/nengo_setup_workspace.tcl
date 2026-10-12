@@ -7,6 +7,7 @@
 #   export NENGO_WS=<new workspace dir>          # e.g. ~/Desktop/LiteRT_nengo/vitis_workspace
 #   export NENGO_FW=<copy of this repo's firmware/ on the VM>
 #   export NENGO_LSCRIPT=<linker script that places the program in DDR>   # the tflm_sine one from the LiteRT repo
+#   export NENGO_TFLM_SRC=<.../LiteRT/Vitis/app_sources>   # platform_files (platform.c/.h: UART init) of the original project
 #   xsct nengo_setup_workspace.tcl               # close any Vitis IDE on that workspace first: it locks it
 #
 # The linker script is needed because the MicroBlaze's local memory is only a few KB; this one puts code and data in
@@ -15,6 +16,7 @@ set ws $::env(NENGO_WS)
 set xsa $::env(NENGO_XSA)
 set fw $::env(NENGO_FW)
 set lscript $::env(NENGO_LSCRIPT)
+set src $::env(NENGO_TFLM_SRC)
 
 file mkdir $ws
 setws $ws
@@ -30,5 +32,7 @@ platform generate
 app create -name {accel_board_test} -platform {lif_platform} -proc {microblaze_0} -os {standalone} -template {Empty Application (C++)} -lang {C++}
 importsources -name {accel_board_test} -path $fw/accel/board_test -soft-link
 importsources -name {accel_board_test} -path $lscript -linker-script
+importsources -name {accel_board_test} -path $src/platform_files -soft-link
+app config -name {accel_board_test} -add include-path $src/platform_files
 # generated headers (accel_cases.h, lif_accel_regs.h) are only #included
 app config -name {accel_board_test} -add include-path $fw/generated
