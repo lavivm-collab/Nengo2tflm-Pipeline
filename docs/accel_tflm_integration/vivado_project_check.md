@@ -35,6 +35,7 @@ checks only read them (script: `claude/scratch/check_user_ip.py` on the VM).
 | Block RAM tiles | 44.5 of 216 (20.60 %) |
 | DSPs | 241 of 360 (66.94 %) |
 | bitstream | `design_1_wrapper.bit`, 5,568,788 bytes |
+| the core alone (Vivado out-of-context synthesis, `design_1_lif_accel_0_1_synth_1`) | 15,705 LUT (22.3 %), 14,640 FF (10.4 %), 24 BRAM tiles (11.1 %), 76 DSP (21.1 %) — less LUT/FF/BRAM than the HLS estimate (22,948 / 23,517 / 32 tiles), more DSP (HLS: 66) |
 | routing | 98,676 nets fully routed, 0 with routing errors |
 | DRC (routed) | 582 findings, **0 errors**: only DSP-pipelining advisories on the float core (DPIP-2, DPOP-3/4: 525), 21 LUT-equation notes, 2 RAMB36 advisories, 1 net with no loads |
 | methodology | 2 critical warnings (TIMING-4, TIMING-27): the audio clock chain `clk_wiz_0` (clock redefinition downstream of `clk_pl_0`), part of the original design and not of the core; the rest are warnings/advisories |

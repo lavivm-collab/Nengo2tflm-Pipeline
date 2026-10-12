@@ -15,16 +15,18 @@ BRAM is the only resource that scales with the capacity; LUT (17.6k–24.6k), FF
 constant over all 132 probes. Every probe, with all its numbers, is in [`probes.csv`](probes.csv); the per-`MAX_DIM` winners in
 [`summary.csv`](summary.csv) and below. The raw HLS reports are on the VM, `~/Desktop/LiteRT_nengo/claude/limit_tests/reports`.
 
-Caveats: these are HLS **estimates after C-synthesis**, not place-and-route numbers (my rehearsal and the user's real build agreed
-with the estimate for the 32 x 128 core within a few percent: 64 BRAM18 estimated, 32 tiles used; LUT 22,948 estimated); an `Fmax`
-below 100 MHz means the 10 ns clock the design uses would not be met by that configuration (HLS reports 77 MHz for `MAX_DIM`=2
-and 92 MHz for `MAX_DIM`=4 — an artefact of how HLS schedules the very short inner loops; `MAX_DIM` = 1 and >= 8 reach 132-134 MHz);
-latency depends on the *runtime* neuron and dimension counts, not on the capacity (about 2.5 x neurons x dims + 2 x neurons
-cycles per step by the HLS estimate).
+Caveats: these are HLS **estimates after C-synthesis**, not place-and-route numbers, and they are pessimistic for LUT, FF and
+BRAM: for the built 32 x 128 core HLS estimated 22,948 LUT / 23,517 FF / 64 BRAM18 (= 32 tiles) / 66 DSP, while Vivado's own synthesis
+of the same core in the user's project gave 15,705 LUT / 14,640 FF / 24 BRAM tiles / 76 DSP (DSP is the one that went up). Treat
+the capacities below as conservative for BRAM (about 25 % less real use) and the limits as a lower bound. An `Fmax` below 100 MHz
+means the 10 ns clock the design uses would not be met by that configuration (HLS reports 77 MHz for `MAX_DIM`=2 and 92 MHz for
+`MAX_DIM`=4, an artefact of how HLS schedules the very short inner loops; `MAX_DIM` = 1 and >= 8 reach 132-134 MHz); latency
+depends on the *runtime* neuron and dimension counts, not on the capacity (about 2.5 x neurons x dims + 2 x neurons cycles per
+step by the HLS estimate).
 
 What the numbers say, in short:
 
-* The built core, 32 neurons x 128 dims, is tiny: 64 BRAM18 (15 %), 22.9k LUT, 66 DSP, 132 MHz.
+* The built core, 32 neurons x 128 dims, is small: HLS estimate 64 BRAM18 (15 %), 22.9k LUT, 66 DSP, 132 MHz (Vivado synthesis: 24 BRAM tiles, 15.7k LUT, 76 DSP).
 * The memory spent is dominated by the three weight matrices (encoders, decoders, and the *unused* feedback decoders), so the
   capacity is limited by **neurons x dims**: about 28k at the comfortable budget and about 57–61k at the hard budget, whatever the split.
 * Examples at the comfortable budget (50 % BRAM): 3072 neurons x 8 dims, 1792 x 16, 896 x 32, 512 x 64, 224 x 128, 24 x 1024.
