@@ -1,0 +1,31 @@
+
+
+
+
+LIF accelerator core on the MicroBlaze: board test
+
+-- 1. can the MicroBlaze see the core? (base 0xA0000000)
+   AP_CTRL = 0x00000004   (bit 2 = idle, expected 1 after reset): ok
+   scalar register read-back: wrote 0x12345678, read 0x12345678: ok
+   array window read-back (32 words at 0x180): 0 mismatches: ok
+
+-- 2. Nengo networks, one core call per timestep
+   two_neurons: 2 neurons, 1-D, 1000 steps ... PASS
+      steps run 1000, spikes 93, flips 0, bad status 0, timeouts 0
+      max error: spike amplitude 6.10e-8, voltage 6.18e-7, decoded 0, filtered 2.38e-7
+   ens32_2d: 32 neurons, 2-D, 600 steps ... PASS
+      steps run 600, spikes 1824, flips 0, bad status 0, timeouts 0
+      max error: spike amplitude 6.10e-8, voltage 9.72e-6, decoded 2.38e-7, filtered 1.19e-7
+   slow_dt: 20 neurons, 1-D, 600 steps ... PASS
+      steps run 600, spikes 996, flips 0, bad status 0, timeouts 0
+      max error: spike amplitude 6.10e-8, voltage 4.76e-5, decoded 4.77e-7, filtered 1.79e-7
+   no_synapse: 16 neurons, 1-D, 500 steps ... PASS
+      steps run 500, spikes 534, flips 0, bad status 0, timeouts 0
+      max error: spike amplitude 6.10e-8, voltage 5.49e-6, decoded 4.77e-7, filtered 4.77e-7
+   ens30_5d: 30 neurons, 5-D, 500 steps ... PASS
+      steps run 500, spikes 1226, flips 0, bad status 0, timeouts 0
+      max error: spike amplitude 6.10e-8, voltage 1.34e-5, decoded 4.77e-7, filtered 1.19e-7
+
+0 failed checks
+RESULT: PASS
+

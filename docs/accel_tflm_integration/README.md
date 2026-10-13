@@ -122,4 +122,17 @@ UART as raw bit patterns for an independent comparison on the PC. `firmware/viti
 `nengo_build_tflm_app.tcl` and `nengo_run_tflm_app.tcl` create, build and run it headless (same workflow as the original
 `snn_verify_mb`). `firmware/accel/board_test` is the lower-level bare-metal test of the core's registers.
 
-Board results: see the section at the end (filled in after the run).
+## 5. Board results (2026-10-13, Ultra96-V2, the user's own bitstream, MicroBlaze at `-O0`, caches off)
+
+Bare-metal core test (`uart_board_test_log.txt`): core seen at `0xA0000000`, 5 Nengo networks, 0 spike flips, 0 bad status, **PASS**.
+
+Fused TFLM app (`uart_tflm_log.txt`), checked again independently on the PC with `compare_uart_dump.py` (max |board − Nengo| in float32):
+
+| network | software vs Nengo | hardware (core) vs Nengo | hardware vs software | replay time software | replay time core | speed-up |
+|---|---|---|---|---|---|---|
+| 2 neurons, 1-D, 1000 steps | 1.8e-7 | 1.8e-7 | 0 | 8.90 s (8.9 ms/step) | 1.79 s (1.8 ms/step) | 5.0x |
+| 50 neurons, 2-D, 800 steps | 1.7e-7 | does not fit the 32 x 128 core | – | 153.7 s (192 ms/step) | – | – |
+| 32 neurons, 4-D, 600 steps | 1.5e-7 | 1.5e-7 | 0 | 87.0 s (145 ms/step) | 1.85 s (3.1 ms/step) | 47x |
+
+(times from the hardware timer, ticks of 10.24 us). The time per step with the core is dominated by the TFLM interpreter on a
+MicroBlaze running unoptimised code from DDR with caches off, not by the core (HLS estimate: a few microseconds per step; not measured separately).
