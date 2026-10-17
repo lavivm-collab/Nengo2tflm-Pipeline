@@ -256,7 +256,7 @@ def build_device_case(name, n, dims, steps, seed, max_rates, drive, syn_tau, enc
     print("  %-11s n=%-3d d=%d dt=%-6g steps=%-4d spikes=%-5d | float32 replay of the .tflite:"
           " %d spike flips, max|out err| vs Nengo = %.2e"
           % (name, n, dims, dt, steps, int((sp64 > 0).sum()), flips, err))
-    return dict(name=name, data=data, x=x, ref=ref, err=err, flips=flips, n=n, dims=dims,
+    return dict(name=name, data=data, x=x, ref=ref, err=err, flips=flips, n=n, dims=dims, spikes=int((sp64 > 0).sum()),
                 steps=steps, dt=dt, tau_rc=tau_rc, tau_ref=tau_ref, v_th=v_th, syn_tau=syn_tau)
 
 
@@ -325,7 +325,49 @@ def build_device_cases(fuse=False):
     return cases
 
 
+# (name suffix, neurons, dims, steps, seed, dt, tau_rc, tau_ref, synapse tau): a spread of ensemble sizes up to the core's capacity
+# (32 neurons x 128 dims), odd sizes that are not multiples of the core's unroll factor, and non-default time constants.
+SWEEP = [
+    (1, 1, 400, 21, 0.001, 0.02, 0.002, 0.01), (4, 1, 400, 22, 0.001, 0.02, 0.002, 0.01),
+    (7, 3, 300, 23, 0.001, 0.02, 0.002, 0.01), (8, 2, 300, 24, 0.001, 0.02, 0.002, 0.005),
+    (16, 3, 300, 25, 0.001, 0.02, 0.002, 0.01), (31, 5, 250, 26, 0.001, 0.02, 0.002, 0.01),
+    (32, 1, 300, 27, 0.001, 0.02, 0.002, 0.01), (32, 2, 250, 28, 0.001, 0.02, 0.002, 0.02),
+    (24, 8, 200, 29, 0.001, 0.02, 0.002, 0.01), (32, 16, 150, 30, 0.001, 0.02, 0.002, 0.01),
+    (16, 32, 150, 31, 0.001, 0.02, 0.002, 0.01), (8, 64, 120, 32, 0.001, 0.02, 0.002, 0.01),
+    (32, 64, 80, 33, 0.001, 0.02, 0.002, 0.01), (2, 128, 60, 34, 0.001, 0.02, 0.002, 0.01),
+    (32, 128, 40, 35, 0.001, 0.02, 0.002, 0.01), (20, 4, 300, 36, 0.002, 0.03, 0.004, 0.02),
+]
+
+
+def build_sweep_cases():
+    """Fused models over a variety of sizes.
+
+    Encoders: neuron i points mostly along axis (i // 2) % d, with the sign alternating, plus a small dense random part so that
+    every weight of the matrix is non-zero (a wrong stride or a wrong dimension in the hardware would change the output).
+    Input: every dimension is a sine that completes 1.5 + 0.5 k cycles during the run (so the neurons really fire even in a run
+    of a few dozen steps), amplitude 0.8 on the first 16 dimensions and 0.05 on the others."""
+    print("Sweep models (converter output, fused):")
+    cases = []
+    for n, d, steps, seed, dt, tau_rc, tau_ref, syn in SWEEP:
+        rng = np.random.RandomState(seed)
+        enc = 0.1 * rng.randn(n, d) / np.sqrt(d)
+        for i in range(n):
+            enc[i, (i // 2) % d] += 0.9 * (1 if i % 2 == 0 else -1)
+        k = np.arange(d)
+        w = 2 * np.pi * (1.5 + 0.5 * k) / (steps * dt)
+        ph = 0.7 * k
+        amp = np.where(k < 16, 0.8, 0.05)
+        cases.append(build_device_case("n%d_d%d" % (n, d), n, d, steps, seed, Uniform(100, 240),
+                                       (lambda w, ph, amp: lambda t: amp * np.sin(w * t + ph))(w, ph, amp), syn,
+                                       encoders=enc, dt=dt, tau_rc=tau_rc, tau_ref=tau_ref, fuse=True))
+    return cases
+
+
 def main():
+    if "--sweep" in sys.argv:
+        cases = build_sweep_cases()
+        print("  wrote", write_device_header(cases, "sweep_cases.h", "kSweepCases", "kNumSweepCases"))
+        return
     print("Kernel-level cases (Nengo ground truth vs float64 / float32 mirrors):")
     cases = [
         run_case("small1d", 2, 1, 0.001, 0.02, 0.002, 0.01, 1000, Uniform(100, 100), 7,

@@ -28,7 +28,15 @@
 #include "accel_bus.h"
 #include "lif_accel_regs.h"
 #include "snn_kernels.h"
+// -DSNN_SWEEP runs the size sweep (sweep_cases.h: many ensemble sizes up to the core's capacity) instead of the three
+// regression networks of fused_cases.h
+#ifdef SNN_SWEEP
+#include "sweep_cases.h"
+#define kFusedCases kSweepCases
+#define kNumFusedCases kNumSweepCases
+#else
 #include "fused_cases.h"
+#endif
 
 static void print_float(const char* label, float value) {
   const char* sign = value < 0.0f ? "-" : "";
@@ -39,7 +47,7 @@ static void print_float(const char* label, float value) {
 }
 
 alignas(16) static uint8_t tensor_arena[16 * 1024];
-static uint32_t out_bits[2][4096];   // [0] software, [1] hardware
+static uint32_t out_bits[2][8192];   // [0] software, [1] hardware (the sweep has 40 steps x 128 outputs = 5120 values)
 
 static uint32_t FloatBits(float f) {
   uint32_t bits;
