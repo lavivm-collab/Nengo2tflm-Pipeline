@@ -1,0 +1,39 @@
+# Formal references, IEEE style (checked against Crossref, 2026-11)
+
+DOI links resolve to the publisher page. "OA" = open access, the PDF can be downloaded freely; otherwise the PDF needs the university's access
+to IEEE Xplore / ACM / Springer / Elsevier. The BibTeX for all of them is in `refs.bib`.
+
+## Nengo, NEF and neuromorphic hardware
+1. T. Bekolay *et al.*, "Nengo: A Python tool for building large-scale functional brain models," *Front. Neuroinform.*, vol. 7, no. 48, 2014, doi: [10.3389/fninf.2013.00048](https://doi.org/10.3389/fninf.2013.00048). (OA)
+2. D. Rasmussen, "NengoDL: Combining deep learning and neuromorphic modelling methods," *Neuroinformatics*, vol. 17, no. 4, pp. 611-628, 2019, doi: [10.1007/s12021-019-09424-z](https://doi.org/10.1007/s12021-019-09424-z). PDF: [Springer](http://link.springer.com/content/pdf/10.1007/s12021-019-09424-z.pdf).
+3. B. Morcos, T. C. Stewart, C. Eliasmith, and N. Kapre, "Implementing NEF neural networks on embedded FPGAs," in *Proc. Int. Conf. Field-Programmable Technol. (FPT)*, Dec. 2018, pp. 22-29, doi: [10.1109/FPT.2018.00015](https://doi.org/10.1109/FPT.2018.00015). **Closest prior work.**
+4. A. Mundy, J. Knight, T. C. Stewart, and S. Furber, "An efficient SpiNNaker implementation of the Neural Engineering Framework," in *Proc. Int. Joint Conf. Neural Netw. (IJCNN)*, Jul. 2015, pp. 1-8, doi: [10.1109/IJCNN.2015.7280390](https://doi.org/10.1109/IJCNN.2015.7280390).
+5. T. DeWolf, P. Jaworski, and C. Eliasmith, "Nengo and low-power AI hardware for robust, embedded neurorobotics," *Front. Neurorobot.*, vol. 14, Art. no. 568359, Oct. 2020, doi: [10.3389/fnbot.2020.568359](https://doi.org/10.3389/fnbot.2020.568359). (OA)
+6. P. Blouw, X. Choo, E. Hunsberger, and C. Eliasmith, "Benchmarking keyword spotting efficiency on neuromorphic hardware," in *Proc. 7th Annu. Neuro-inspired Comput. Elements Workshop (NICE)*, 2019, pp. 1-8, doi: [10.1145/3320288.3320304](https://doi.org/10.1145/3320288.3320304). PDF: [ACM](https://dl.acm.org/doi/pdf/10.1145/3320288.3320304).
+7. Y. Yan *et al.*, "Comparing Loihi with a SpiNNaker 2 prototype on low-latency keyword spotting and adaptive robotic control," *Neuromorph. Comput. Eng.*, vol. 1, no. 1, Art. no. 014002, Jul. 2021, doi: [10.1088/2634-4386/abf150](https://doi.org/10.1088/2634-4386/abf150). (OA) PDF: [IOP](https://iopscience.iop.org/article/10.1088/2634-4386/abf150/pdf).
+8. M. Davies *et al.*, "Loihi: A neuromorphic manycore processor with on-chip learning," *IEEE Micro*, vol. 38, no. 1, pp. 82-99, Jan. 2018, doi: [10.1109/MM.2018.112130359](https://doi.org/10.1109/MM.2018.112130359).
+9. C.-K. Lin, A. Wild, G. N. Chinya, T.-H. Lin, M. Davies, and H. Wang, "Mapping spiking neural networks onto a manycore neuromorphic architecture," in *Proc. 39th ACM SIGPLAN Conf. Program. Lang. Des. Implement. (PLDI)*, Jun. 2018, pp. 78-89, doi: [10.1145/3192366.3192371](https://doi.org/10.1145/3192366.3192371). PDF: [ACM](https://dl.acm.org/doi/pdf/10.1145/3192366.3192371).
+10. A. R. Voelker, I. Kajic, and C. Eliasmith, "Legendre memory units: Continuous-time representation in recurrent neural networks," in *Adv. Neural Inf. Process. Syst. (NeurIPS)*, vol. 32, 2019. **No DOI** (proceedings only); PDF via the [NeurIPS page](https://papers.nips.cc/paper/2019/hash/952285b9b7e7a1be5aa7849f32ffff05-Abstract.html).
+
+## SNN on RISC-V / FPGA and the SCTN neuron
+11. Z. Aizaz, J. C. Knight, and T. Nowotny, "FeNN: A RISC-V vector processor for spiking neural network acceleration," in *Proc. Neuro Inspired Comput. Elements (NICE)*, 2025, pp. 1-7, doi: [10.1109/NICE65350.2025.11065891](https://doi.org/10.1109/NICE65350.2025.11065891).
+12. M. Bensimon, S. Greenberg, Y. Ben-Shimol, and M. Haiut, "A new SCTN digital low power spiking neuron," *IEEE Trans. Circuits Syst. II, Exp. Briefs*, vol. 68, no. 8, pp. 2937-2941, Aug. 2021, doi: [10.1109/TCSII.2021.3065827](https://doi.org/10.1109/TCSII.2021.3065827).
+13. M. Bensimon, S. Greenberg, and M. Haiut, "Using a low-power spiking continuous time neuron (SCTN) for sound signal processing," *Sensors*, vol. 21, no. 4, Art. no. 1065, Feb. 2021, doi: [10.3390/s21041065](https://doi.org/10.3390/s21041065). (OA) PDF: [MDPI](https://www.mdpi.com/1424-8220/21/4/1065/pdf).
+
+## tinyML, TFLM and framework-to-FPGA flows
+14. R. David *et al.*, "TensorFlow Lite Micro: Embedded machine learning for TinyML systems," in *Proc. Mach. Learn. Syst. (MLSys)*, 2021. **No DOI**; [proceedings page](https://proceedings.mlsys.org/paper_files/paper/2021/hash/6c44dc73014d66ba49b28d483a8f8b0d-Abstract.html) (complete the author list there).
+15. E. Manor and S. Greenberg, "Custom hardware inference accelerator for TensorFlow Lite for microcontrollers," *IEEE Access*, vol. 10, pp. 73484-73493, 2022, doi: [10.1109/ACCESS.2022.3189776](https://doi.org/10.1109/ACCESS.2022.3189776). (OA, CC BY)
+16. S. Prakash *et al.*, "CFU Playground: Full-stack open-source framework for tiny machine learning (TinyML) acceleration on FPGAs," in *Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS)*, Apr. 2023, pp. 157-167, doi: [10.1109/ISPASS57527.2023.00024](https://doi.org/10.1109/ISPASS57527.2023.00024).
+17. J. Duarte *et al.*, "Fast inference of deep neural networks in FPGAs for particle physics," *J. Instrum.*, vol. 13, no. 7, Art. no. P07027, Jul. 2018, doi: [10.1088/1748-0221/13/07/P07027](https://doi.org/10.1088/1748-0221/13/07/P07027). (OA) PDF: [IOP](http://stacks.iop.org/1748-0221/13/i=07/a=P07027/pdf).
+
+## LSTM accelerators on FPGA
+18. Y. Guan, Z. Yuan, G. Sun, and J. Cong, "FPGA-based accelerator for long short-term memory recurrent neural networks," in *Proc. 22nd Asia South Pac. Des. Autom. Conf. (ASP-DAC)*, Jan. 2017, pp. 629-634, doi: [10.1109/ASPDAC.2017.7858394](https://doi.org/10.1109/ASPDAC.2017.7858394).
+19. S. Han *et al.*, "ESE: Efficient speech recognition engine with sparse LSTM on FPGA," in *Proc. ACM/SIGDA Int. Symp. Field-Programmable Gate Arrays (FPGA)*, Feb. 2017, pp. 75-84, doi: [10.1145/3020078.3021745](https://doi.org/10.1145/3020078.3021745). PDF: [ACM](https://dl.acm.org/doi/pdf/10.1145/3020078.3021745).
+20. C. Qian, T. Ling, and G. Schiele, "Energy efficient LSTM accelerators for embedded FPGAs through parameterised architecture design," in *Architecture of Computing Systems (ARCS 2023)*, Lecture Notes in Computer Science. Springer, 2023, pp. 3-17, doi: [10.1007/978-3-031-42785-5_1](https://doi.org/10.1007/978-3-031-42785-5_1). PDF: [Springer](https://link.springer.com/content/pdf/10.1007/978-3-031-42785-5_1).
+21. C. Qian, T. Ling, and G. Schiele, "Exploring energy efficiency of LSTM accelerators: A parameterized architecture design for embedded FPGAs," *J. Syst. Archit.*, vol. 152, Art. no. 103181, Jul. 2024, doi: [10.1016/j.sysarc.2024.103181](https://doi.org/10.1016/j.sysarc.2024.103181). (Journal extension of 20.)
+22. C. Qian, T. Ling, and G. Schiele, "ElasticAI: Creating and deploying energy-efficient deep learning accelerator for pervasive computing," in *Proc. IEEE Int. Conf. Pervasive Comput. Commun. Workshops (PerCom Workshops)*, Mar. 2023, pp. 297-299, doi: [10.1109/PerComWorkshops56833.2023.10150398](https://doi.org/10.1109/PerComWorkshops56833.2023.10150398). (3 pages)
+23. D. He, J. He, J. Liu, J. Yang, Q. Yan, and Y. Yang, "An FPGA-based LSTM acceleration engine for deep learning frameworks," *Electronics*, vol. 10, no. 6, Art. no. 681, Mar. 2021, doi: [10.3390/electronics10060681](https://doi.org/10.3390/electronics10060681). (OA) PDF: [MDPI](https://www.mdpi.com/2079-9292/10/6/681/pdf). (Preprint title: "An LSTM acceleration engine for FPGAs based on Caffe framework".)
+
+## Not to cite
+- DOI 10.3389/fnins.2015.00380, "Benchmarking neuromorphic systems with Nengo": **retracted** by Frontiers (retraction notice 10.3389/fnins.2015.00460).
+- arXiv-only items (FeNN-DMA, Isik survey, NIR, Chang et al.), the Morcos thesis, theses and slides: informal, listed in `related_work.md` section B.

@@ -1,5 +1,9 @@
 # Related work list (first pass, 2026-11)
 
+> **Superseded for citation purposes by `refs.bib` and `references_ieee.md`** (every formal entry checked against Crossref, with DOI).
+> Corrections made after that check: entry 4's DOI was wrong (retracted paper, see below); entry 7's authors are Lin et al.; the Duisburg LSTM paper
+> also has a 2024 journal extension (DOI 10.1016/j.sysarc.2024.103181); the ElasticAI PerCom paper is only 3 pages (pp. 297-299).
+
 Status of verification: entries come from web searches. "Read" means a helper agent read the full text; otherwise the summary rests on
 abstracts, search snippets or listings and the exact venue, pages and DOI must be confirmed (Crossref / DBLP / publisher page)
 before they go into the .bib file.
@@ -20,9 +24,9 @@ before they go into the .bib file.
 3. **Prakash et al. - CFU Playground**, ISPASS 2023, pp. 157-167, DOI 10.1109/ISPASS57527.2023.00024 ([arXiv 2201.01863](https://arxiv.org/abs/2201.01863)).
    Open-source full-stack framework to design and evaluate tinyML accelerators as custom function units on RISC-V FPGAs (55x to 75x speedups reported).
    *Difference:* targets CNN/tinyML models and custom instructions; ours targets spiking Nengo models and a bus-attached accelerator.
-4. **Mundy et al. (?), SpiNNaker NEF backend**, Frontiers in Neuroscience 2015, DOI 10.3389/fnins.2015.00380
-   ([PDF](https://frontiersin.org/articles/10.3389/fnins.2015.00380/pdf)). Describes the Nengo-on-SpiNNaker implementation and the frontend/backend separation.
-   Author list and title not retrieved: confirm. *Difference:* a neuromorphic many-core backend; ours is a conventional soft core + accelerator.
+4. **Mundy, Knight, Stewart, Furber - An efficient SpiNNaker implementation of the Neural Engineering Framework**, IJCNN 2015, pp. 1-8, DOI 10.1109/IJCNN.2015.7280390.
+   (Corrected: the DOI 10.3389/fnins.2015.00380 that this entry carried before is a RETRACTED Frontiers paper, "Benchmarking neuromorphic systems with Nengo" - do not cite it.)
+   NEF on SpiNNaker. *Difference:* a neuromorphic many-core backend; ours is a conventional soft core + accelerator.
 5. **Nengo and low-power AI hardware for robust, embedded neurorobotics**, Frontiers in Neurorobotics 2020, DOI 10.3389/fnbot.2020.568359
    ([PDF](https://www.frontiersin.org/articles/10.3389/fnbot.2020.568359/pdf); preprint [arXiv 2007.10227](https://arxiv.org/pdf/2007.10227)). Nengo models on Loihi,
    Jetson and other low-power hardware for embedded robots. Not read; check that the two links are the same paper. *Difference:* commercial devices
@@ -30,9 +34,9 @@ before they go into the .bib file.
 6. **Blouw, Choo, Hunsberger, Eliasmith - Benchmarking keyword spotting efficiency on neuromorphic hardware**, NICE 2019
    ([arXiv 1812.01739](https://arxiv.org/abs/1812.01739); venue rests on an AMiner listing). A Nengo keyword spotter on Loihi vs CPU, GPU, Jetson TX1 and
    Movidius: speed, dynamic power, energy per inference. *Use:* the model for our energy methodology. *Difference:* they measure existing chips.
-7. **Ji et al. (?) - Mapping spiking neural networks onto a manycore neuromorphic architecture**, PLDI 2018
+7. **Lin, Wild, Chinya, Lin, Davies, Wang - Mapping spiking neural networks onto a manycore neuromorphic architecture**, PLDI 2018
    ([programme page](https://pldi18.sigplan.org/details/pldi-2018-papers/24/Mapping-Spiking-Neural-Networks-onto-a-Manycore-Neuromorphic-Architecture)).
-   A compiler that maps SNN neurons to Loihi cores (greedy placement). Authors not confirmed. *Difference:* mapping for a many-core chip vs our code generation for a fixed accelerator.
+   A compiler that maps SNN neurons to Loihi cores (greedy placement). PLDI 2018, pp. 78-89, DOI 10.1145/3192366.3192371. *Difference:* mapping for a many-core chip vs our code generation for a fixed accelerator.
 
 ### A2. Nengo, NEF and neuromorphic background
 8. **Bekolay et al. - Nengo: a Python tool for building large-scale functional brain models**, Frontiers in Neuroinformatics 2014, 7:48,
