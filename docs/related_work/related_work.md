@@ -58,6 +58,13 @@ before they go into the .bib file.
     ([researchr](https://researchr.org/publication/QianLS23-0); preprint [arXiv 2604.19293](https://arxiv.org/abs/2604.19293)). Read. Template RTL, 8-bit fixed point, hard activations,
     Spartan-7; weights on-chip; the paper does not describe host control or deployment. *Use:* the sweep method for resources/power/energy. *Difference:* a model-specific RTL
     generator vs our runtime-programmable core; they do not describe checking RTL against software, we do.
+15b. **Qian, Ling, Schiele - ElasticAI: Creating and Deploying Energy-Efficient Deep Learning Accelerator for Pervasive Computing**, 2023 IEEE PerCom Workshops
+    (Atlanta, 13-17 March 2023), DOI 10.1109/PerComWorkshops56833.2023.10150398 ([IEEE Xplore](https://ieeexplore.ieee.org/document/10150398)). Abstract read on the IEEE page; the full
+    text is behind the IEEE paywall (needs the university login), so details below are from the abstract only. The "ElasticAI-Workflow": the **ElasticAI-Creator**, a toolchain that
+    automatically generates deep-learning accelerators for embedded FPGAs, and the **Elastic Node**, a hardware platform for verifying the performance of the generated accelerators; shown
+    through a case study. Sections: introduction and related work, system description, demo information, experimental results, conclusion: it looks like a short demo-style workshop paper.
+    This is the toolchain behind entry 15. *Use:* the Elastic Node (a measurement platform for the accelerator's performance and energy) is exactly what our evaluation lacks.
+    *Difference:* DL model to per-model accelerator RTL for small FPGAs; ours is a Nengo spiking flow onto a generic runtime-programmable core on a soft-core SoC.
 16. **He et al. - An FPGA-based LSTM acceleration engine for deep learning frameworks**, Electronics (MDPI) 2021, DOI 10.3390/electronics10060681
     ([link](https://mdpi.com/2079-9292/10/6/681)); preprint title "An LSTM Acceleration Engine for FPGAs Based on Caffe Framework". Probably the Caffe-based paper you found.
     Not read in full; author list differs between records. *Difference:* a framework front end (Caffe) onto an LSTM accelerator; same idea of a framework-to-FPGA flow, different model family.
