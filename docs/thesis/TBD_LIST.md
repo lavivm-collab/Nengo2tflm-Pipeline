@@ -1,6 +1,6 @@
 # Open placeholders (\TBD) in the thesis draft
 
-Each one shows in red in the PDF. 35 in total.
+Each one shows in red in the PDF. 34 in total.
 
 | File | Line | Section | What is needed |
 |---|---|---|---|
@@ -34,7 +34,6 @@ Each one shows in red in the PDF. 35 in total.
 | chapters/08_future_work.tex | 49 | Applications and comparison | select benchmark network(s) and the comparison with the ARM-driven design |
 | chapters/09_conclusion.tex | 11 | Conclusion | final conclusions after the energy results and the supervisor's decision on the main contribution |
 | chapters/B_reproduction.tex | 4 | Reproducing the Results | insert the repository location or archive and the commit used for the thesis results |
-| main.tex | 3 |  | ... |
 | main.tex | 44 |  | university, faculty and department name |
 | main.tex | 48 |  | confirm the final thesis title; this is the working title |
 | main.tex | 54 |  | supervisor name and title |
