@@ -1,0 +1,11 @@
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+This thesis presented an automated and verified path from a Nengo ensemble to a soft-core FPGA system with a dedicated accelerator. A converter turns the ensemble into a standard TensorFlow Lite model; a fusion pass reduces it to one operator per ensemble;
+a TFLM kernel executes that operator in software or on a LIF accelerator core attached to a MicroBlaze over AXI. The flow was verified at six levels against Nengo itself; the level of RTL simulation exposed a loop-pipelining hazard that no software-level check could show.
+
+On the Ultra96-V2 board, the accelerator reproduced Nengo's output over sixteen ensembles up to the core's full capacity of 32 neurons and 128 dimensions with a largest error of $1.8\times10^{-7}$ and produced output bit-identical to that of the software kernel. It was between $3\times$ and $61\times$ faster than the software kernel on the same processor.
+The measurements also showed that the accelerator's own computation is negligible: the processor's work around it dominates the time per timestep and grows with the number of dimensions. The capacity study showed that a much larger core, for example 1792 neurons with 16 dimensions, fits the device within half of its block RAM.
+
+Limitations remain and define the continuation: the energy per timestep is not yet measured, the software baseline is unoptimised, only single-ensemble models run on the accelerator, evaluation uses synthetic networks, and the soft core is not yet a RISC-V core.
+Chapter~\ref{ch:future} lays out the work to close these gaps. \TBD{final conclusions after the energy results and the supervisor's decision on the main contribution}

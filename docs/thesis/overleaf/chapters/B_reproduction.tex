@@ -1,0 +1,46 @@
+\chapter{Reproducing the Results}
+\label{app:repro}
+
+All code, scripts, logs and reports are in the project repository (branch \code{accel-fused-op}). \TBD{insert the repository location or archive and the commit used for the thesis results}
+The commands below were used to produce the results of this thesis; paths are relative to the repository root.
+
+\section{On the PC (Python environment of the project)}
+
+\begin{lstlisting}
+# check the fusion pass against real Nengo networks
+PYTHONPATH=".;src" python src/check_fusion.py
+# reference data: Nengo ground truth, unfused and fused models
+PYTHONPATH=".;src" python src/make_reference_data.py
+PYTHONPATH=".;src" python src/make_reference_data.py --sweep   # the 16-case size sweep
+# independent check of a UART capture from the board
+PYTHONPATH=".;src" python docs/accel_tflm_integration/sweep_report.py <uart log>
+\end{lstlisting}
+
+\section{Host test with the real TFLM interpreter (Linux)}
+
+\begin{lstlisting}
+TFLM=<tensorflow lite micro sources> HLS_INC=<Vitis HLS include directory> \
+  firmware/host_test/build_accel_host_test.sh
+\end{lstlisting}
+
+\section{Accelerator core (Vitis HLS 2022.2)}
+
+\begin{lstlisting}
+# C simulation, RTL co-simulation and IP export are driven by Tcl scripts in firmware/accel
+vitis_hls -f firmware/accel/run_csim.tcl
+vitis_hls -f firmware/accel/run_cosim.tcl
+vitis_hls -f firmware/accel/run_export.tcl
+# capacity study (132 syntheses)
+python firmware/accel/limit_search.py
+\end{lstlisting}
+
+\section{Board}
+
+The Vitis workspace, the bare-metal test and the TFLM application are created, built and run with the scripts in \code{firmware/vitis}; the board must be in JTAG boot mode and the serial port readable.
+\begin{lstlisting}
+xsct firmware/vitis/nengo_setup_workspace.tcl      # platform from the exported hardware, bare-metal test
+xsct firmware/vitis/nengo_setup_tflm_app.tcl       # the TFLM application
+xsct firmware/vitis/nengo_build_tflm_app.tcl
+firmware/vitis/run_on_board.sh nengo_run_tflm_app.tcl <uart log> <timeout>
+\end{lstlisting}
+The application is built with \code{-DSNN_WITH_ACCEL_HW} for the accelerator back end, and with \code{-DSNN_SWEEP} for the size sweep.

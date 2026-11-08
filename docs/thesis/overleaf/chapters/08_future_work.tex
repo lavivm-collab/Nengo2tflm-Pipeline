@@ -1,0 +1,49 @@
+\chapter{Planned Work}
+\label{ch:future}
+
+This chapter lists the work that follows from the results and from the open research questions. Priorities and the final selection of the main contribution are \TBD{to be decided with the supervisor}.
+
+\section{Energy measurement and a fair software baseline}
+
+The title of the thesis is about energy, and the energy per timestep is not yet measured (Section~\ref{sec:energy}). The plan is to measure the board's power during the replays, integrate it over time, and report energy per timestep and per synaptic event for the software and accelerated executions,
+following the practice of the neuromorphic benchmarks~\cite{blouw2019kws} and of the FeNN evaluation~\cite{aizaz2025fenn}, and the use of a dedicated measurement platform in the ElasticAI workflow~\cite{qian2023elasticai}. Before that, the software baseline must be optimised (compiler optimisation, caches, hardware floating point) so that the comparison is fair.
+\TBD{choose the measurement method: supply-rail telemetry of the board, an external meter, or both}
+
+\section{Reducing the integration overhead}
+
+Section~\ref{ch:results} showed that the time around the accelerator dominates. The planned study compares several ways of connecting the same core to the same processor, measuring latency and energy for each:
+\begin{itemize}
+  \item the register-bus integration of this thesis (baseline);
+  \item the same integration with the redundant status reads removed and burst or DMA transfers for the vectors;
+  \item an integration through the stream-coupled custom instructions that the MicroBlaze~V processor provides for connecting an accelerator over AXI4-Stream
+  \TBD{verify the exact capabilities of MicroBlaze~V in the tool version used, and the tool version needed};
+  \item an interrupt-driven instead of polling driver.
+\end{itemize}
+The separate question of using four stage-specific accelerators (encode, neurons, decode, synapse) instead of the fused core, or the same stages connected by on-chip streams, can be analysed with the data of Chapter~\ref{ch:results} but is not planned for implementation.
+
+\section{A RISC-V soft core}
+
+The title refers to RISC-V, but the soft core used so far is the classic MicroBlaze. A RISC-V soft core is available as MicroBlaze~V in newer Vivado releases than the 2022.2 used so far \TBD{confirm the first release that includes it}; alternatively, an open-source RISC-V core can be used with the existing tools.
+The kernel's register-access layer was kept separate from the rest of the code for this purpose, and the flow on the PC does not depend on the processor. Porting requires a new platform, a new software build flow and a re-verification of the integration on the board, including the address mapping.
+\TBD{decide with the supervisor between MicroBlaze~V on a newer tool version and an open-source RISC-V core, and whether an instruction-set extension is wanted}
+
+\section{Further neuron models: SCTN}
+
+The spiking continuous-time neuron (SCTN)~\cite{bensimon2021sctn,bensimon2021sound} is a low-power digital neuron derived from the LIF model. Support for it in the accelerator is planned by the group. On the side of this thesis the work would consist of a new fused operator and
+kernel (software reference and accelerator driver), an agreed register contract with the accelerator, and a verification reference: Nengo has no SCTN, so a golden model (for example a custom Nengo neuron type) must be defined and agreed. The study would then compare LIF and SCTN in accuracy, resources and energy
+on the same platform. \TBD{status of the SCTN accelerator work and agreed interface}
+
+\section{Wider model support}
+
+\begin{itemize}
+  \item \textbf{Ensembles without a synapse} are not fused by the present pass although the core can execute them (a non-positive synapse constant makes the output the decoded value of the same step); extending the pass is a small change.
+  \item \textbf{Several ensembles in one model.} The core holds one set of state, so only one ensemble can be accelerated. A fallback that runs additional ensembles on the software back end would make every model executable; time-multiplexing the core would require saving and restoring state and reloading weights.
+  \item \textbf{Recurrence and learning.} Feedback and online learning exist in the core's source behind compile-time switches. Recurrence would be a fused operator with internal state rather than a cycle in the graph.
+  \item \textbf{Sparsity.} Only a small fraction of neurons spike in a step. A decode stage that processes only the neurons that spiked would exploit this; it is specific to spiking networks and is not possible for dense recurrent networks. \TBD{evaluate}
+  \item \textbf{Precision.} A fixed-point core would trade accuracy against area and energy; the accuracy loss would be measured against Nengo.
+\end{itemize}
+
+\section{Applications and comparison}
+
+The evaluation so far uses synthetic ensembles. A real temporal-processing application, for example keyword spotting~\cite{blouw2019kws,yan2021loihispinnaker2}, and a comparison with an LSTM accelerator on the same platform~\cite{guan2017lstm,qian2023lstm} would show whether the energy advantage appears
+in a complete task. The group's accelerator on the ARM processor and its model collection are a natural comparison point for the control-processor question (does a soft core suffice to drive the accelerator?). \TBD{select benchmark network(s) and the comparison with the ARM-driven design}

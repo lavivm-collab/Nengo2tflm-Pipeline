@@ -1,0 +1,65 @@
+\chapter{From Nengo to a TensorFlow Lite Model}
+\label{ch:flow}
+
+This chapter describes the part of the flow that runs on the PC: how a Nengo ensemble becomes a TFLite model, and how the model is then reduced to one operator per ensemble.
+
+\section{Conversion pipeline}
+
+The converter is a Python module that takes a simulated Nengo network (the simulator provides the solved encoders, gains, biases and decoders) and produces a \code{.tflite} file in four steps.
+\begin{enumerate}
+  \item The Nengo network is sorted topologically and loops are detected, because a feed-forward graph is required by the target runtime.
+  \item A Keras model is built from the network. Ensembles, connections and synapses are represented by custom layers: the neuron layer, the synaptic filter layer, and the fully-connected layers that carry the
+  solved weights. The custom layers emit \emph{custom operators} directly into the graph, together with their constants; no patching of the saved model is needed.
+  \item The Keras model is saved and converted with the TFLite converter with custom operators allowed and optimisations disabled, which keeps the graph flat and the weights untouched.
+  \item The output tensors of custom operators are given a shape (see below), and optionally the fusion pass of Section~\ref{sec:fusion} is applied.
+\end{enumerate}
+
+\subsection{Custom operators and their constants}
+
+The unfused model contains, for every ensemble with a synapse on its output connection, four operators in sequence:
+\begin{equation*}
+  \text{FullyConnected (encoders, bias)} \rightarrow \text{\code{LIFSpikeLayer}} \rightarrow \text{FullyConnected (decoders)} \rightarrow \text{\code{HardwareSynapseLayer}}.
+\end{equation*}
+The constants of the neuron ($\tau_{RC}$, $\tau_{ref}$, threshold, $\Delta t$) and of the synapse ($\tau$, $\Delta t$) are stored in the custom options of the respective operators as FlexBuffer maps, so that the model file is
+self-describing and needs no separate configuration file. The time step is read from the simulator rather than assumed.
+
+\subsection{A pitfall: unranked custom-operator outputs}
+
+TFLM sizes a tensor with unknown rank as a single element. A neuron layer with more than a few outputs then overruns its output buffer silently. The converter therefore post-processes the model and gives every custom-operator output the shape of its
+input tensor, and the kernels additionally check the byte size of their output in \code{Prepare} (Chapter~\ref{ch:kernels}).
+
+\section{The fusion pass}
+\label{sec:fusion}
+
+The accelerator described in Chapter~\ref{ch:kernels} computes the whole ensemble step in one call. It cannot be handed a neuron current or a spike vector in the middle of the chain, so the four operators of an ensemble cannot be mapped onto it one by one.
+The converter therefore offers an optional pass, enabled with a flag (default off), that rewrites the finished flatbuffer and replaces each qualifying chain with one custom operator, \code{LIFEnsembleAccel}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=4mm,
+    op/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, minimum width=27mm, font=\footnotesize, fill=blue!6},
+    fused/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, minimum width=118mm, font=\footnotesize, fill=green!10},
+    arr/.style={-{Latex[length=2mm]}, thick}]
+  \node[op] (a) {FullyConnected\\encoders, bias};
+  \node[op, right=of a] (b) {\code{LIFSpikeLayer}\\neurons};
+  \node[op, right=of b] (c) {FullyConnected\\decoders};
+  \node[op, right=of c] (d) {\code{HardwareSynapseLayer}\\filter};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+  \node[fused, below=12mm of b, xshift=14mm] (f) {\code{LIFEnsembleAccel}: inputs $x$, encoders, bias, decoders; output $y$; options $\tau_{RC},\tau_{ref},v_{th},\Delta t,\tau$};
+  \draw[arr] ($(b.south)!0.5!(c.south)+(0,-1mm)$) -- node[right, font=\scriptsize]{fusion pass} (f.north);
+\end{tikzpicture}
+\caption{The fusion pass replaces the four operators of an ensemble by one operator that carries the weights and the merged constants.}
+\label{fig:fusion}
+\end{figure}
+
+The fused operator takes four inputs: the ensemble input $x$ of shape $[1,d]$, the encoder matrix $[n,d]$ (the solved encoders already multiplied by the neuron gains), the bias $[n]$ and the decoder matrix $[d,n]$, and one output $y$ of shape $[1,d]$.
+The constants of the neuron and synapse are merged into one options map.
+
+The pass fuses a chain only if the accelerator can really execute it: the weights are constant single-precision tensors, neither fully-connected operator has a fused activation, the decoder bias is all zeros,
+the shapes are consistent ($x:[1,d]$, encoders $[n,d]$, decoders $[d,n]$), the time steps of neuron and synapse agree, and the tensors between the operators are used by nothing else. Any other chain is left unchanged;
+in particular an ensemble whose output connection has no synapse has no synapse operator and is not fused by the present pass (Chapter~\ref{ch:future}). After fusion, tensors that no operator uses any more are removed and all tensor indices
+in operators, graph inputs and outputs and signature definitions are renumbered.
+
+The pass works on the finished file instead of changing how the Keras layers are built for two reasons. The unfused model comes from the verified conversion path, so the fused model is derived mechanically from it and both can be run on the same input and compared; and the layers need not change.
+A dedicated script checks the pass against real Nengo networks: the weights, biases and constants of the fused operator must equal what Nengo solved, and shapes and indices must be consistent.

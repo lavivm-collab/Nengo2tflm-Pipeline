@@ -1,0 +1,96 @@
+\chapter{Kernels, Accelerator and Integration}
+\label{ch:kernels}
+
+This chapter describes what runs on the board: the TFLM kernel of the fused operator with its two back ends, the LIF accelerator core, and how the core is integrated with the MicroBlaze soft core.
+
+\section{The fused-operator kernel}
+
+TFLM calls a custom operator through four function pointers. The kernel of \code{LIFEnsembleAccel} implements them as follows.
+\begin{description}[leftmargin=1.2cm,style=nextline]
+  \item[Init] parses the options (neuron and synapse constants) with a FlexBuffer reader and rejects missing or impossible values ($\tau_{RC},\tau>0$, $\tau_{ref}\ge0$, $\Delta t>0$, finite threshold); the per-operator data
+  is allocated once from the persistent part of the arena.
+  \item[Prepare] checks four inputs and one output, all single precision, with shapes $x:[1,d]$, encoders $[n,d]$, bias $[n]$, decoders $[d,n]$, and an output of exactly $d$ floats, and computes the synapse coefficient $\alpha=1-e^{-\Delta t/\tau}$.
+  \item[Invoke] performs one simulated timestep: it reads the input tensor, computes the ensemble step of Chapter~\ref{ch:background}, and writes the output tensor.
+\end{description}
+
+Two implementations of Prepare/Invoke are registered under the same operator name, so the application selects the back end by choosing which registration it passes to the interpreter; the model file is the same.
+
+\subsection{Software back end}
+
+The software back end computes the ensemble step in plain C++ in the same order of operations as the accelerator: the current of neuron $i$ starts at its bias and accumulates the encoder--input products dimension by dimension; the LIF update of all neurons
+produces the spike vector (amplitude $1/\Delta t$); the decoded value accumulates decoder--spike products neuron by neuron; the operator's output is the filter state before this step's update, and the state then moves towards the decoded value with coefficient $\alpha$.
+Neuron and synapse state (voltages, refractory times, filter state) are kept in persistent arena memory. The arithmetic of the LIF update is shared with the kernels of the unfused operators and has been checked against Nengo spike for spike.
+
+\subsection{Accelerator back end}
+
+The accelerator back end performs the same step by controlling the accelerator core over AXI-Lite. All register accesses go through three small functions (read a register, write a register, translate a pointer into the value written to a pointer register); on the board they are single memory accesses at the core's base address,
+and in the host test (Chapter~\ref{ch:verification}) they are provided by a software model of the core. Figure~\ref{fig:hwcall} shows the sequence.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=4mm, st/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, minimum width=34mm, font=\footnotesize, fill=blue!6}, arr/.style={-{Latex[length=2mm]}, thick}]
+  \node[st] (l) {first call only:\\load core};
+  \node[st, right=of l] (w) {write $x$ to the\\input window};
+  \node[st, right=of w] (s) {start;\\wait for done};
+  \node[st, right=of s] (r) {check status;\\read $y$};
+  \draw[arr] (l) -- (w); \draw[arr] (w) -- (s); \draw[arr] (s) -- (r);
+  \draw[arr] (r.south) -- ++(0,-5mm) -| node[below, pos=0.25, font=\scriptsize]{next timestep} (w.south);
+\end{tikzpicture}
+\caption{Sequence of one \code{Invoke} of the accelerator back end. Loading the core (weight addresses, sizes, constants, zeroed state) happens only on the first call.}
+\label{fig:hwcall}
+\end{figure}
+
+On the first call, the kernel writes the addresses of the encoder, decoder and bias tensors into the core's 64-bit pointer registers; these are the model's own constant tensors in DDR, and nothing is copied. It also writes the sizes, the constants as single-precision bit patterns, switches learning and feedback off, zeroes the neuron and synapse state windows, and sets the \emph{reload} flag so that the core loads its weights at its first start.
+On every call it writes the input vector into the core's input window, waits until the core is idle, writes the start bit, waits for the done bit, clears the reload flag, reads the status register and reads the output vector.
+Both waits have a guard counter so that a core that never responds produces an error and not a hang.
+
+Because the core outputs the filter state before updating it, the one-step synaptic delay of Nengo is obtained without additional code in the kernel.
+
+The kernel refuses configurations the hardware cannot execute, with an error at memory-planning time instead of silent misbehaviour: more neurons or dimensions than the core was built for, a threshold other than 1, weight tensors that are not 4-byte aligned (the core reads 32-bit words),
+and a second accelerated ensemble in the same model, because the core holds one set of neuron and synapse state.
+
+\section{The LIF accelerator core}
+
+\subsection{Function and interface}
+
+The core (\code{lif_accel}) is written in C++ for Vitis HLS and was adapted from an accelerator developed in the group \TBD{credit and describe the original accelerator and its author precisely}. In one start/done cycle it computes the ensemble step of Chapter~\ref{ch:background}: encoding with the scaled encoders,
+LIF update of the neurons, decoding, and the output synapse. Its interface (Figure~\ref{fig:coreif}) consists of
+\begin{itemize}
+  \item an AXI4-Lite slave port with the control register, the scalar parameters (sizes, $\Delta t$, time constants, flags, status), and \emph{windows} that expose the input and output vectors and the neuron and synapse state as arrays of 32-bit words; and
+  \item an AXI4 master port with which the core reads the encoders, decoders and bias from DDR on its own, using the base addresses written into its pointer registers.
+\end{itemize}
+Appendix~\ref{app:registers} lists the register map.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=10mm, blk/.style={draw, rounded corners=2pt, align=center, minimum height=12mm, minimum width=30mm, font=\small, fill=blue!6}, core/.style={draw, rounded corners=2pt, align=center, minimum height=22mm, minimum width=38mm, font=\small, fill=green!10}, arr/.style={-{Latex[length=2mm]}, thick}]
+  \node[blk] (mb) {MicroBlaze\\(master)};
+  \node[core, right=28mm of mb] (core) {\code{lif_accel}\\encode, LIF,\\decode, synapse};
+  \node[blk, right=28mm of core] (ddr) {PS DDR\\(slave)};
+  \draw[arr] (mb) -- node[above, font=\scriptsize]{AXI4-Lite} node[below, font=\scriptsize]{registers} (core);
+  \draw[arr] (core) -- node[above, font=\scriptsize]{AXI4 master} node[below, font=\scriptsize]{weights} (ddr);
+\end{tikzpicture}
+\caption{The two bus ports of the accelerator core. The MicroBlaze controls it through registers; the core fetches the weights from DDR itself.}
+\label{fig:coreif}
+\end{figure}
+
+\subsection{Capacity and runtime sizes}
+
+The core is built for at most $32$ neurons and $128$ dimensions (compile-time constants). The actual numbers of neurons and dimensions are runtime registers, so a model of any size within the built capacity runs on the same hardware:
+loops iterate over the register values, and the unrolled encode and decode loops guard the last group so that sizes that are not multiples of the unroll factor (4) work. The core checks both registers at the start of every call and reports an error in a status register if they are out of range. The weights have a fixed layout in the core's internal memory.
+
+\subsection{Adaptations for the soft-core system}
+
+Relative to the original accelerator, the following was changed: the AXI-Stream interfaces were replaced by register windows so that a MicroBlaze can drive the core with plain register accesses; online learning was moved behind a compile-time switch (off in this thesis);
+a reload flag and a status register with a size check were added; spikes have the amplitude $1/\Delta t$ as in Nengo; an output synapse path without synapse is available when the synapse constant is zero or negative; and exponential coefficients are computed in the exact form $-\operatorname{expm1}(-\Delta t/\tau)$.
+During verification a loop-pipelining hazard was found and fixed (Chapter~\ref{ch:verification}).
+
+\section{Integration with the MicroBlaze}
+
+The core is integrated into a Vivado block design based on the group's existing platform, in which it replaces an LSTM accelerator to free logic resources; an existing int8 accelerator and timer remain, the latter being used for timing. The core's control port is mapped at
+\code{0xA0000000} (64\,KB window) in the MicroBlaze's address space, and the core's master port sees the PS DDR at \code{0x00000000}--\code{0x7FFFFFFF}, the same addresses at which the MicroBlaze sees it. Pointers that the software writes into the core's pointer registers are therefore valid for the core. The application is linked to run from DDR,
+and the data cache is disabled so that the core never reads stale data.
+
+Two details of this integration cost debugging time and are worth recording. First, the board support package lists the core at \code{0x80020000}, which is the address at which the \emph{core's own master port} sees its control port (its master segments still contain it), not the address the MicroBlaze uses; software must use \code{0xA0000000} explicitly.
+Second, the exported hardware platform must be regenerated after the core is added; an older platform file without the core is easy to pick up by mistake.
+The utilisation and timing of the resulting design are given in Chapter~\ref{ch:results}.

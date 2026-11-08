@@ -1,0 +1,89 @@
+% =====================================================================================================================
+% Master's thesis (draft 1).  Compile with pdfLaTeX + BibTeX (Overleaf default: set "Main document" = main.tex, compiler pdfLaTeX).
+% Every place that still needs your input is marked  \TBD{...}  and shows up in red in the PDF.
+% =====================================================================================================================
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\captionsetup{font=small,labelfont=bf}
+
+% ---- placeholders and shorthands -------------------------------------------------------------------------------
+\newcommand{\TBD}[1]{{\color{red}\textbf{[TBD: #1]}}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\Nengo}{\textsc{Nengo}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible,keepspaces=true}
+
+\begin{document}
+
+% ---- title page --------------------------------------------------------------------------------------------------
+\begin{titlepage}
+\centering
+{\large \TBD{university, faculty and department name}\par}
+\vspace{2.5cm}
+{\Huge\bfseries Energy-Efficient Deployment of Spiking Neural Networks on RISC-V\par}
+\vspace{0.6cm}
+{\large \TBD{confirm the final thesis title; this is the working title}\par}
+\vspace{2cm}
+{\Large Thesis submitted in partial fulfilment of the requirements for the degree of Master of Science\par}
+\vspace{2cm}
+{\Large Matan Laviv\par}
+\vspace{2cm}
+{\large Supervisor: \TBD{supervisor name and title}\par}
+\vfill
+{\large \TBD{month and year of submission}\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\input{chapters/00_abstract}
+\input{chapters/00_acknowledgments}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\input{chapters/00_abbreviations}
+
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01_introduction}
+\input{chapters/02_background}
+\input{chapters/03_related_work}
+\input{chapters/04_flow}
+\input{chapters/05_kernels_accelerator}
+\input{chapters/06_verification}
+\input{chapters/07_results}
+\input{chapters/08_future_work}
+\input{chapters/09_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\appendix
+\input{chapters/A_registers}
+\input{chapters/B_reproduction}
+\input{chapters/C_pitfalls}
+
+\end{document}

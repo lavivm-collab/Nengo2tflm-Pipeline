@@ -1,0 +1,92 @@
+\chapter{Background}
+\label{ch:background}
+
+\section{Spiking neurons and the LIF model}
+
+A spiking neuron integrates its input current and emits a discrete event (a spike) when its membrane voltage crosses a threshold. The leaky
+integrate-and-fire (LIF) model used by Nengo has a membrane voltage $v$ with dynamics
+\begin{equation}
+  \tau_{RC}\,\frac{dv}{dt} = J - v,
+  \label{eq:lif}
+\end{equation}
+where $J$ is the input current and $\tau_{RC}$ the membrane time constant. When $v$ reaches the threshold (normalised to $1$), the neuron emits a spike, $v$ is reset to zero, and the neuron
+is held at zero for a refractory period $\tau_{ref}$. In discrete time with step $\Delta t$, a spike is represented as a value $1/\Delta t$ in the step in which it
+occurs and $0$ otherwise, so that the time integral of the spike train equals the number of spikes.
+Nengo's discrete implementation integrates Eq.~\eqref{eq:lif} exactly over each step, treats a refractory period that ends inside a step as leaving only the remaining part of the step for
+integration, and interpolates the spike time inside the step; these details matter for bit-level agreement and are discussed in Chapter~\ref{ch:verification}.
+
+\section{The Neural Engineering Framework and Nengo}
+
+The Neural Engineering Framework (NEF) describes how a population (\emph{ensemble}) of $n$ neurons represents a $d$-dimensional vector $x$.
+Each neuron $i$ has an encoder $e_i\in\mathbb{R}^d$, a gain $\alpha_i$ and a bias $\beta_i$, and receives the current
+\begin{equation}
+  J_i = \alpha_i\,\langle e_i, x\rangle + \beta_i .
+  \label{eq:encode}
+\end{equation}
+The ensemble's output is a linear read-out of the neuron activities $a_i$ with \emph{decoders} $D\in\mathbb{R}^{d\times n}$, found by regularised least squares to approximate a desired function of $x$:
+\begin{equation}
+  \hat{y} = D\,a .
+  \label{eq:decode}
+\end{equation}
+Finally, a connection usually applies a synaptic low-pass filter with time constant $\tau$. In discrete time (zero-order hold) the filter state
+$s$ is updated as
+\begin{equation}
+  s[t+1] = e^{-\Delta t/\tau}\, s[t] + \left(1-e^{-\Delta t/\tau}\right)\hat{y}[t],
+  \label{eq:synapse}
+\end{equation}
+and Nengo delivers the state \emph{before} the update, $s[t]$, to the next population, which gives the one-step synaptic delay of the simulator.
+We refer to Eqs.~\eqref{eq:encode}--\eqref{eq:synapse} together with the LIF dynamics as the \emph{ensemble step}; it is exactly what the accelerator of this thesis computes in one call.
+
+Nengo~\cite{bekolay2014nengo} is a Python tool for building such models and simulating them; NengoDL~\cite{rasmussen2019nengodl} runs them on top of TensorFlow, which
+is what makes a conversion to a TensorFlow-based model format possible (Chapter~\ref{ch:flow}). Nengo separates the model description from the simulator, and further back ends
+target neuromorphic hardware~\cite{mundy2015spinnaker,dewolf2020neurorobotics}.
+
+\section{TensorFlow Lite and TensorFlow Lite for Microcontrollers}
+
+TensorFlow Lite (TFLite) stores a model as a FlatBuffer: a list of operators, a list of tensors (type, shape, optional constant data) and, for each operator, the indices of the tensors it reads
+and writes. TensorFlow Lite for Microcontrollers (TFLM) is an interpreter for this format that runs without an operating system or dynamic memory allocation: all tensors and
+operator state live in one pre-allocated \emph{arena}. Operators that are not built in can be registered as \emph{custom operators}, each with three functions: \code{Init} (called once with the
+operator's serialised options), \code{Prepare} (called once when memory is planned) and \code{Invoke} (called for every inference). Custom operators also carry options as a FlexBuffer, a compact
+key--value format, which this work uses for the neuron constants. \TBD{add the TFLM reference (David et al., MLSys 2021): it has no DOI and was therefore left out of the bibliography; decide whether a DOI-less citation is acceptable here}
+
+TFLM is the runtime of the hardware platform used here. Manor and Greenberg~\cite{manor2022tflm} describe a modified TFLM running on a microcontroller together with a dedicated neural-network accelerator;
+the platform of this thesis descends from that line of work \TBD{confirm lineage and credit the group's platform and its authors precisely}.
+
+\section{The hardware platform}
+
+\paragraph{Device and board.} The Ultra96-V2 board carries a Xilinx Zynq UltraScale+ XCZU3EG device: a processing system (PS) with ARM cores and DDR memory, and programmable logic (PL)
+with $70{,}560$ LUTs, $141{,}120$ flip-flops, $432$ BRAM18 blocks (216 BRAM tiles) and $360$ DSP blocks.
+
+\paragraph{Soft core and bus.} The processor used in this thesis is a MicroBlaze soft core instantiated in the PL. It reaches memory and peripherals over AXI buses. AXI4-Lite is a simple register-oriented
+bus used here to control the accelerator; the full AXI4 protocol supports bursts and is used by the accelerator's own master port to read its weights from the PS DDR memory.
+
+\paragraph{High-level synthesis.} The accelerator is written in C++ and turned into hardware with Vitis HLS. The tool schedules loops into pipelines; a loop's \emph{initiation interval} (II) is the number of clock cycles between starting consecutive iterations.
+The tool produces an IP core with a generated register map, which is integrated into a Vivado block design; the exported hardware platform (XSA) is the input of the software flow.
+
+\section{Overview of the flow}
+
+Figure~\ref{fig:overview} shows the complete flow developed in this thesis; each stage is described in the following chapters.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    node distance=5mm and 7mm,
+    box/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, minimum width=26mm, font=\small, fill=blue!6},
+    hw/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, minimum width=26mm, font=\small, fill=green!10},
+    arr/.style={-{Latex[length=2mm]}, thick}]
+  \node[box] (nengo) {Nengo model\\(Python, PC)};
+  \node[box, right=of nengo] (conv) {Converter\\+ fusion pass};
+  \node[box, right=of conv] (tfl) {.tflite model\\\code{LIFEnsembleAccel}};
+  \node[box, below=of tfl] (tflm) {TFLM interpreter\\on the MicroBlaze};
+  \node[hw, left=of tflm] (acc) {LIF accelerator\\core (PL)};
+  \node[hw, left=of acc] (ddr) {DDR: model\\and weights};
+  \draw[arr] (nengo) -- (conv);
+  \draw[arr] (conv) -- (tfl);
+  \draw[arr] (tfl) -- (tflm);
+  \draw[arr, <->] (tflm) -- node[above, font=\scriptsize]{AXI-Lite} (acc);
+  \draw[arr, <-] (ddr) -- node[above, font=\scriptsize]{AXI master} (acc);
+\end{tikzpicture}
+\caption{Overview of the flow. A Nengo model is converted on the PC; on the board the TFLM interpreter calls the kernel of the fused operator, which controls the accelerator core over AXI-Lite;
+the core reads the weights from DDR through its own AXI master port.}
+\label{fig:overview}
+\end{figure}

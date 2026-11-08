@@ -1,0 +1,69 @@
+\chapter{Related Work}
+\label{ch:related}
+
+This chapter surveys research in four areas close to this thesis and closes with a comparison. The survey is a first pass built from the publications listed in the bibliography;
+\TBD{extend with the papers collected with the supervisor and with a systematic search before submission, and re-read every entry in full}.
+
+\section{Nengo and the Neural Engineering Framework on dedicated hardware}
+
+Nengo~\cite{bekolay2014nengo} was designed to build large functional models with the NEF and to simulate them on conventional hardware. Its separation of model and simulator has
+produced several hardware back ends. Mundy et al.~\cite{mundy2015spinnaker} implement the NEF on the SpiNNaker many-core system.
+DeWolf et al.~\cite{dewolf2020neurorobotics} run Nengo models on low-power AI hardware for embedded robotics. On the Loihi chip~\cite{davies2018loihi}, Blouw et al.~\cite{blouw2019kws} benchmark a Nengo
+keyword spotter against CPU, GPU, Jetson TX1 and Movidius implementations and report speed, power and energy per inference, and Yan et al.~\cite{yan2021loihispinnaker2} compare Loihi with a SpiNNaker~2
+prototype on keyword spotting and adaptive control. Lin et al.~\cite{lin2018pldi} describe a compiler that maps spiking networks onto the cores of Loihi. These works establish the
+\emph{evaluation practice} (energy per inference against several baselines) that this thesis aims to follow, and the \emph{toolchain idea} (compile the same model for different targets); they target dedicated
+neuromorphic chips with their own software stacks, not a programmable soft-core system.
+
+\section{The Neural Engineering Framework on FPGAs}
+
+The closest prior work is that of Morcos et al.~\cite{morcos2018nef}, who implement NEF networks with online learning on an embedded FPGA with a Python-capable PYNQ platform and report results an order of magnitude or more
+better than mobile-GPU implementations, using an automated search for Pareto-optimal designs. NengoDL extends Nengo to TensorFlow~\cite{rasmussen2019nengodl}, which our flow also relies on.
+\TBD{read the full text of~\cite{morcos2018nef} and the associated master's thesis and describe precisely: their interface between host and FPGA, how networks are mapped, and what they measured}
+The present work differs in three respects: the model leaves Nengo as a standard TensorFlow Lite file executed by an embedded interpreter rather than through a PYNQ host program; the accelerator is a
+runtime-programmable core driven by a soft processor in the same device; and every level of the flow is verified against Nengo.
+
+\section{Spiking-network processors and neurons on FPGA and RISC-V}
+
+FeNN~\cite{aizaz2025fenn} is a soft vector processor for SNN simulation on FPGA: a RISC-V scalar core coupled through its extension interface to a custom 16-bit SIMD vector unit with stochastic rounding, programmed in assembly,
+evaluated on a spiking-speech benchmark (latency against an embedded GPU and published Loihi results, energy against the embedded GPU and CPU, measured at the wall socket). It shows what a RISC-V-based SNN platform can achieve and how its energy can be evaluated without dedicated sensors.
+Its programmability is low-level, whereas the present work provides an automatic compilation path from Nengo and uses a fixed-function core. The group-specific spiking neuron SCTN~\cite{bensimon2021sctn,bensimon2021sound}
+is a low-power digital neuron based on the LIF model with modifications and with a hardware learning rule; adding it to the flow is planned (Chapter~\ref{ch:future}).
+
+\section{Embedded inference stacks and accelerators}
+
+For microcontroller-class systems, Manor and Greenberg~\cite{manor2022tflm} extend TFLM with a dedicated accelerator and weight compression for pruned, quantised networks. CFU Playground~\cite{prakash2023cfu} is an open-source framework
+for designing tinyML accelerators as custom function units on FPGA soft cores and reports speed-ups of $55\times$ to $75\times$ in its case studies. hls4ml~\cite{duarte2018hls4ml} translates trained networks into HLS code and reaches
+latencies of the order of $100\,$ns for a small classifier. These works target conventional (non-spiking) layers; they motivate the interpreter-plus-accelerator structure of this thesis.
+
+\section{LSTM accelerators and deployment toolchains}
+
+Recurrent networks, the other temporal-processing model considered by the group, have received much hardware attention. Guan et al.~\cite{guan2017lstm} build an LSTM accelerator with a MicroBlaze processor on an AXI bus using HLS,
+and Han et al.~\cite{han2017ese} compress an LSTM by about $20\times$ and run it on an FPGA with large energy-efficiency gains over CPU and GPU. Qian et al.~\cite{qian2023lstm,qian2024jsa} generate parameterised LSTM accelerators for a small embedded FPGA with a
+sweep of resources, power and energy; the group's ElasticAI workflow~\cite{qian2023elasticai} pairs an accelerator generator with a hardware platform for measuring the result. He et al.~\cite{he2021lstm} present an FPGA LSTM acceleration engine for deep-learning frameworks.
+\TBD{read~\cite{he2021lstm} in full and describe its framework interface}
+These works are the model for the \emph{design-space and energy methodology} followed here. They build per-model hardware, whereas our core is programmed at run time; none of them, to our knowledge, describes verification of the hardware against the software model at the level of detail of Chapter~\ref{ch:verification}
+\TBD{confirm this statement by reading the full texts}.
+
+\section{Comparison and positioning}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}XXX@{}}
+\toprule
+Work & Model source & Execution platform & Evaluation focus \\
+\midrule
+Morcos et al.~\cite{morcos2018nef} & Nengo (NEF) & FPGA, PYNQ host & speed and power vs.\ mobile GPU \\
+Blouw et al.~\cite{blouw2019kws} & Nengo & Loihi, CPU, GPU, Jetson, Movidius & energy per inference \\
+FeNN~\cite{aizaz2025fenn} & hand-written assembly (SNN) & RISC-V soft vector processor & accuracy, latency, energy \\
+Manor, Greenberg~\cite{manor2022tflm} & TFLite (int8) & MCU + custom accelerator & inference time \\
+Qian et al.~\cite{qian2023lstm} & trained LSTM & generated RTL on small FPGA & resources, power, energy \\
+\textbf{This thesis} & Nengo $\rightarrow$ TFLite & MicroBlaze + runtime-programmable core & accuracy vs.\ Nengo, latency, resources, \TBD{energy} \\
+\bottomrule
+\end{tabularx}
+\caption{Positioning of this thesis against selected related work (first pass; see the text for caveats).}
+\label{tab:positioning}
+\end{table}
+
+The gap this thesis addresses is the combination in the last row of Table~\ref{tab:positioning}: an automatic, verified path from Nengo to a standard embedded model format executed on a soft core with a runtime-programmable accelerator.
+\TBD{state the novelty claim precisely after the literature review; the searches done so far did not find an equivalent flow, which is not a proof that none exists}

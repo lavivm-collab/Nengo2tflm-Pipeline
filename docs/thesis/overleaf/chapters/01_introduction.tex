@@ -1,0 +1,76 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Motivation}
+
+Running neural networks close to the sensor, on small battery-powered devices, is limited mainly by energy. Spiking neural networks
+(SNNs) are attractive for this setting because information is carried by sparse, event-driven spikes, so that computation (and in
+dedicated hardware, energy) is spent only where activity occurs. Neuromorphic chips such as Loihi~\cite{davies2018loihi} exploit this
+directly in silicon, and the Nengo ecosystem~\cite{bekolay2014nengo} allows the same model to be compiled to several back ends, including
+Loihi and SpiNNaker~\cite{mundy2015spinnaker,dewolf2020neurorobotics}. Benchmarks of Nengo models on such devices report energy per
+inference against CPUs, GPUs and embedded accelerators~\cite{blouw2019kws}, and compare neuromorphic platforms with each other~\cite{yan2021loihispinnaker2}.
+
+Dedicated neuromorphic chips are, however, not the only option. A field-programmable gate array (FPGA) combined with a soft-core
+processor offers a programmable, low-cost platform on which a designer can choose both the software stack and the hardware
+accelerators. Earlier work has already shown that Neural Engineering Framework (NEF) networks, the class of networks Nengo is built around, can
+outperform mobile GPUs when mapped to an embedded FPGA~\cite{morcos2018nef}, and that RISC-V-based soft processors can be tailored to SNN
+simulation~\cite{aizaz2025fenn}. At the same time, the tiny-machine-learning community has produced software stacks, accelerators and
+design flows for microcontroller-class systems~\cite{manor2022tflm,prakash2023cfu,duarte2018hls4ml}, and a line of work on LSTM
+accelerators for FPGAs shows how much of the design effort lies in the flow from a trained model to running hardware~\cite{guan2017lstm,han2017ese,qian2023elasticai,qian2023lstm}.
+
+\section{Problem statement}
+
+A researcher who has built a spiking model in Nengo and wants to run it on a small FPGA system faces three gaps.
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{No standard model format.} Each hardware back end defines its own way of describing a network; there is no path from
+  Nengo to the model format used by common embedded inference runtimes.
+  \item \textbf{Per-network hardware effort.} An accelerator is usually built for one network, or the connection between processor and accelerator is
+  specific to one design, so that moving to another network or neuron count repeats manual work.
+  \item \textbf{Trust.} Spiking dynamics are sensitive: a single missed spike changes the output. Without a systematic comparison against the reference
+  simulator at every level of the flow, it is hard to know that the deployed network computes what the model specifies.
+\end{enumerate}
+
+This thesis addresses these gaps for the most basic building block of a Nengo model: an ensemble of leaky integrate-and-fire (LIF)
+neurons with its decoded and synaptically filtered output.
+
+\section{Research questions}
+
+\begin{description}[leftmargin=1.2cm,style=nextline]
+  \item[RQ1] Can a Nengo ensemble be compiled automatically into a standard embedded model format and executed on a soft-core FPGA system
+  such that its output equals Nengo's to single-precision rounding?
+  \item[RQ2] Can a runtime-programmable accelerator serve different ensemble sizes without rebuilding the hardware, and how large can it be on the
+  target device?
+  \item[RQ3] How much faster is the accelerated execution than the same operator in software on the same processor, and where does the remaining time go?
+  \item[RQ4] What is the energy per simulated timestep of the software and accelerated executions? \TBD{energy measurements pending; confirm whether RQ4 stays in the thesis}
+  \item[RQ5] Does the flow generalise beyond one neuron model and one soft core (for example to the SCTN neuron and to MicroBlaze~V)? \TBD{depends on the instructor's decision and on the accelerator work of the group}
+\end{description}
+
+\section{Contributions}
+
+The contributions below are what has been built and measured so far; the final selection and ordering is to be fixed with the supervisor.
+\begin{enumerate}
+  \item \textbf{An automated flow from Nengo to TensorFlow Lite.} A converter emits custom operators that carry the neuron and synapse
+  constants of a Nengo ensemble, and a graph pass fuses each ensemble into one operator (Chapter~\ref{ch:flow}).
+  \item \textbf{A TensorFlow Lite for Microcontrollers kernel with two interchangeable back ends,} software and accelerator, behind one operator
+  (Chapter~\ref{ch:kernels}).
+  \item \textbf{Integration of a runtime-programmable LIF accelerator core with a MicroBlaze soft core} on an Ultra96-V2 board, including the address-map,
+  memory and register-level details that decide whether such an integration works (Chapters~\ref{ch:kernels} and~\ref{ch:results}).
+  \item \textbf{A multi-level verification methodology} against Nengo, from a floating-point mirror to the real board, which exposed a hazard visible only in RTL
+  simulation (Chapter~\ref{ch:verification}).
+  \item \textbf{A measured characterisation} of accuracy, latency, resource use and the capacity limits of the accelerator (Chapter~\ref{ch:results}), showing that the
+  system around the accelerator, not the accelerator itself, dominates the time per timestep.
+  \item \TBD{planned contributions: energy per timestep; improved integration (burst transfers, stream-coupled custom instructions on MicroBlaze~V); SCTN neuron support; application benchmark}
+\end{enumerate}
+
+\section{Scope and assumptions}
+
+The work targets inference of single-ensemble models in single precision on the Xilinx Zynq UltraScale+ XCZU3EG device of the Ultra96-V2 board, using the
+tool versions available to the group (Vivado, Vitis and Vitis HLS 2022.2). The accelerator core supports ensembles of up to 32 neurons and 128 dimensions as built; Chapter~\ref{ch:results}
+discusses larger builds. Online learning and feedback are present in the core's source but are not used in this thesis. Energy results are \TBD{state once measured}.
+
+\section{Thesis structure}
+
+Chapter~\ref{ch:background} introduces the neuron model, Nengo, the embedded inference runtime and the hardware platform. Chapter~\ref{ch:related} positions the work
+against related research. Chapter~\ref{ch:flow} describes the conversion flow and Chapter~\ref{ch:kernels} the kernel, the accelerator and its integration.
+Chapter~\ref{ch:verification} explains how correctness was established and Chapter~\ref{ch:results} reports the results. Chapter~\ref{ch:future} lists the planned work and
+Chapter~\ref{ch:conclusion} concludes. The appendices give the register map, the commands to reproduce every result and a list of pitfalls found along the way.

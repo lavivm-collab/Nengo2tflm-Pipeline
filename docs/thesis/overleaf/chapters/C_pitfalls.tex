@@ -1,0 +1,25 @@
+\chapter{Pitfalls Found During the Work}
+\label{app:pitfalls}
+
+These are problems that cost time and that anybody repeating the integration is likely to meet.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}p{3.2cm}p{6.2cm}p{5cm}@{}}
+\toprule
+Pitfall & Symptom and cause & Remedy \\
+\midrule
+Base address from the platform support package & The generated parameters list the core at \code{0x80020000}, the address its own master port sees; the processor reaches it at \code{0xA0000000}. & Use the processor's address explicitly. \\
+Stale hardware platform & The exported platform file predated the core and contained no accelerator. & Re-export the hardware including the bitstream after every block-design change. \\
+Hazard visible only in RTL & A trip-count hint made HLS pipeline the encode and decode loops at an interval of one; lost updates appear only in RTL simulation. & Correct the hint; always co-simulate. \\
+Unranked custom-operator output & TFLM sizes a shape-less output as one element; the kernel overruns its buffer for more than a few neurons. & The converter assigns shapes; the kernel checks the output size. \\
+Vivado address editor & Automatic assignment gives the PS an invalid address; relative paths in a copied project silently fall back to the original IP. & Assign the PS entry explicitly; copy the whole project folder. \\
+HLS graphical wizard & The wizard froze on the virtual machine used. & Create the HLS project from a Tcl script. \\
+Weights must be reachable by the core & The core's master port can read only DDR and block RAM, not the processor's local memory. & Link the program to DDR; disable the data cache; check alignment. \\
+Interface pragmas & A pragma attaches only to function arguments; arrays without a pragma become raw memory ports. & Declare every array argument explicitly. \\
+\bottomrule
+\end{tabular}
+\caption{Pitfalls and remedies.}
+\label{tab:pitfalls}
+\end{table}
