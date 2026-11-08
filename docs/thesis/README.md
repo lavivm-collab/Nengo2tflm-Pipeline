@@ -3,7 +3,7 @@
 ## Upload to Overleaf
 1. Overleaf, *New Project*, *Upload Project*, choose `docs/thesis/thesis_overleaf.zip` (main.tex is at the root of the zip).
 2. Menu, *Compiler*: **pdfLaTeX** (default). *Main document*: `main.tex`. Recompile twice (references and table of contents).
-3. Every unfinished place shows in **red** as `[TBD: ...]`. `TBD_LIST.md` lists all of them (35) with file, line and section.
+3. Every unfinished place shows in **red** as `[TBD: ...]`. `TBD_LIST.md` lists all of them (34) with file, line and section.
 
 ## What is in the project
 | Path | Content |
