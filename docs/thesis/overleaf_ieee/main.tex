@@ -1,0 +1,56 @@
+% =====================================================================================================================
+% IEEE-format version of the thesis work (same class and layout as the group's TFLM-LSTM paper: IEEEtran, journal mode).
+% Compile with pdfLaTeX + BibTeX (Overleaf default). Every place that needs your input is \TBD{...} and shows in red.
+% =====================================================================================================================
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{dblfloatfix}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+% ---- placeholders and shorthands -------------------------------------------------------------------------------
+\newcommand{\TBD}[1]{{\color{red}\textbf{[TBD: #1]}}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\begin{document}
+
+\title{Spiking Neural Networks from Nengo to a RISC-V-Class Soft-Core FPGA System: An Automated and Verified Flow with a Runtime-Programmable LIF Accelerator}
+
+\author{M. Laviv, \TBD{co-authors (supervisor)},~\IEEEmembership{Member,~IEEE}%
+\thanks{\TBD{affiliations: department, university}}%
+\thanks{\TBD{corresponding author and e-mail}}%
+\thanks{Manuscript received \TBD{date}; revised \TBD{date}; accepted \TBD{date}. This work was supported by \TBD{funding or none}.}
+}
+
+% Running header (replace with the target venue)
+\markboth{\TBD{target journal or conference},~Vol.~XX, No.~X, Month~202X}%
+{Laviv \MakeLowercase{\textit{et al.}}: Nengo to a Soft-Core FPGA System with a LIF Accelerator}
+
+\maketitle
+
+\input{sections/00_abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_background}
+\input{sections/04_framework}
+\input{sections/05_verification}
+\input{sections/06_results}
+\input{sections/07_conclusion}
+
+\appendices
+\input{sections/A_registers}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

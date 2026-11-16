@@ -1,0 +1,36 @@
+\section{BACKGROUND}
+\label{sec:background}
+
+\subsection{The LIF Neuron, the NEF and Nengo}
+A leaky integrate-and-fire (LIF) neuron has a membrane voltage $v$ with dynamics
+\begin{equation}
+  \tau_{RC}\,\frac{dv}{dt} = J - v,
+  \label{eq:lif}
+\end{equation}
+where $J$ is the input current and $\tau_{RC}$ the membrane time constant. When $v$ reaches the threshold (normalised to $1$), the neuron spikes, $v$ is reset to zero, and the neuron is held at zero for a refractory period $\tau_{ref}$. In discrete time with step $\Delta t$ a spike is represented as the value $1/\Delta t$ in the step in which it occurs and $0$ otherwise. Nengo's discrete implementation integrates Eq.~\eqref{eq:lif} exactly over each step, lets a refractory period that ends inside a step leave only the remaining part of the step for integration, and interpolates the spike time inside the step; these details matter for bit-level agreement (Section~\ref{sec:verification}).
+
+The Neural Engineering Framework (NEF) describes how an \emph{ensemble} of $n$ neurons represents a $d$-dimensional vector $x$. Neuron $i$ has an encoder $e_i\in\mathbb{R}^d$, a gain $\alpha_i$ and a bias $\beta_i$ and receives the current
+\begin{equation}
+  J_i = \alpha_i\,\langle e_i, x\rangle + \beta_i .
+  \label{eq:encode}
+\end{equation}
+The output is a linear read-out of the activities $a_i$ with decoders $D\in\mathbb{R}^{d\times n}$ found by regularised least squares,
+\begin{equation}
+  \hat{y} = D\,a ,
+  \label{eq:decode}
+\end{equation}
+and a connection usually applies a synaptic low-pass filter with time constant $\tau$. In discrete time (zero-order hold) the filter state $s$ is updated as
+\begin{equation}
+  s[t+1] = e^{-\Delta t/\tau}\, s[t] + \left(1-e^{-\Delta t/\tau}\right)\hat{y}[t],
+  \label{eq:synapse}
+\end{equation}
+and Nengo delivers the state \emph{before} the update, $s[t]$, to the next population (the one-step synaptic delay of the simulator). Eqs.~\eqref{eq:lif}--\eqref{eq:synapse} together are the \emph{ensemble step}: it is exactly what the accelerator of this paper computes in one call.
+
+Nengo~\cite{bekolay2014nengo} is a Python tool for building and simulating such models; NengoDL~\cite{rasmussen2019nengodl} runs them on top of TensorFlow, which makes a conversion to a TensorFlow-based model format possible.
+
+\subsection{TensorFlow Lite and TFLM}
+TensorFlow Lite (TFLite) stores a model as a FlatBuffer: a list of operators, a list of tensors (type, shape, optional constant data) and, for each operator, the indices of the tensors it reads and writes. TensorFlow Lite for Microcontrollers (TFLM) interprets this format without an operating system or dynamic allocation: all tensors and operator state live in one pre-allocated arena. Operators that are not built in are registered as custom operators with three functions, \code{Init} (called once with the serialised options), \code{Prepare} (called once when memory is planned) and \code{Invoke} (called for every inference); the options are a FlexBuffer, a compact key--value format, which this work uses for the neuron constants. \TBD{add the TFLM reference (David et al., MLSys 2021); it has no DOI and was left out of the bibliography; decide whether a DOI-less citation is acceptable}
+TFLM is the runtime of the platform used here, which descends from the TFLM-with-accelerator line of work of Manor and Greenberg~\cite{manor2022tflm} \TBD{confirm lineage and credit the platform authors precisely}.
+
+\subsection{Hardware Platform}
+The Ultra96-V2 board carries a Xilinx Zynq UltraScale+ XCZU3EG device with a processing system (PS, with DDR memory) and programmable logic (PL) of $70{,}560$ LUTs, $141{,}120$ flip-flops, $432$ BRAM18 blocks ($216$ tiles) and $360$ DSP blocks. The processor of this work is a MicroBlaze soft core in the PL, which reaches memory and peripherals over AXI buses: AXI4-Lite is a simple register bus used to control the accelerator, and the full AXI4 protocol with bursts is used by the accelerator's own master port to read its weights from DDR. The accelerator is written in C++ and turned into hardware with Vitis HLS, which schedules loops into pipelines (the \emph{initiation interval}, II, is the number of cycles between consecutive iterations) and generates an IP core with a register map that is integrated in a Vivado block design.

@@ -1,0 +1,43 @@
+\section{RELATED WORK}
+\label{sec:related}
+
+This section reviews work in five areas close to this paper and closes with a comparison. The review is a first pass; \TBD{extend it with the papers collected with the supervisor and re-read every entry in full before submission}.
+
+\subsection{Nengo and the NEF on Dedicated Hardware}
+Nengo~\cite{bekolay2014nengo} was designed to build large functional models with the NEF; its separation of model and simulator has produced several hardware back ends. Mundy et al.~\cite{mundy2015spinnaker} implement the NEF on the SpiNNaker many-core system, and DeWolf et al.~\cite{dewolf2020neurorobotics} run Nengo models on low-power AI hardware for embedded robotics. On Loihi~\cite{davies2018loihi}, Blouw et al.~\cite{blouw2019kws} benchmark a Nengo keyword spotter against CPU, GPU, Jetson TX1 and Movidius implementations (speed, power and energy per inference), Yan et al.~\cite{yan2021loihispinnaker2} compare Loihi with a SpiNNaker~2 prototype, and Lin et al.~\cite{lin2018pldi} describe a compiler that maps spiking networks onto Loihi cores. These works set the \emph{evaluation practice} followed here (energy per inference against several baselines) and the \emph{toolchain idea} (compile the same model for several targets), but they target dedicated chips with their own software stacks.
+
+\subsection{The NEF on FPGAs}
+The closest prior work is that of Morcos et al.~\cite{morcos2018nef}, who implement NEF networks with online learning on an embedded FPGA with a Python-capable PYNQ platform and report results an order of magnitude or more better than mobile-GPU implementations, using an automated search for Pareto-optimal designs. NengoDL~\cite{rasmussen2019nengodl}, which runs Nengo on TensorFlow, is the basis of our conversion. \TBD{read the full text of~\cite{morcos2018nef} and the associated master's thesis and describe their host-FPGA interface and measurements precisely}
+The present work differs in three respects: the model leaves Nengo as a standard TensorFlow Lite file executed by an embedded interpreter, instead of through a PYNQ host program; the accelerator is a runtime-programmable core driven by a soft processor in the same device; and every level of the flow is verified against Nengo.
+
+\subsection{SNN Processors, Custom Instructions and RISC-V}
+FeNN~\cite{aizaz2025fenn} is a soft vector processor for SNN simulation on FPGA: a RISC-V scalar core coupled through its extension interface to a custom 16-bit SIMD vector unit with stochastic rounding, programmed in assembly and evaluated on a spiking-speech benchmark (latency against an embedded GPU and published Loihi results; energy against the embedded GPU and CPU, measured at the wall socket). Spike-RISC~\cite{akdeniz2025spikerisc}, Wenquxing~22~\cite{wang2026wenquxing} and IzhiRISC-V~\cite{szczerek2025izhirisc} extend a RISC-V core with custom instructions for spiking neurons (LIF with 8-bit weights and a sparsity-aware vector unit, a streamlined LIF model with a binary stochastic learning rule, and Izhikevich neurons, respectively). Such tightly coupled designs avoid the bus overhead of a peripheral accelerator, but they are hand-built, use simplified or different neuron models and have no compilation path from Nengo. The group's SCTN neuron~\cite{bensimon2021sctn,bensimon2021sound}, a low-power digital neuron based on the LIF model, is a further candidate for the flow (Section~\ref{sec:conclusion}).
+
+\subsection{SNNs on Microcontrollers and Embedded Inference Stacks}
+SNNs on microcontrollers are usually run by bespoke C code, for example a recurrent LIF network on a Cortex-M4~\cite{boretti2023mcu}, where Barchi et al.~\cite{barchi2024activity} reduce spike activity to save energy and latency. For non-spiking models, Manor and Greenberg~\cite{manor2022tflm} extend TFLM with a dedicated accelerator and weight compression for pruned, quantised networks, CFU Playground~\cite{prakash2023cfu} is a framework for designing tinyML accelerators as custom function units on FPGA soft cores (speed-ups of $55\times$ to $75\times$ in its case studies), and hls4ml~\cite{duarte2018hls4ml} translates trained networks into HLS code with latencies of the order of $100\,$ns for a small classifier. Our work keeps the standard interpreter-plus-accelerator structure of the TFLM line but for spiking operators. PRONTO~\cite{matinizadeh2024pronto} is a framework for prototyping and benchmarking SNN hardware; \TBD{read it and state whether it checks hardware against a reference simulator at spike level}.
+
+\subsection{LSTM Accelerators and Deployment Toolchains}
+Recurrent networks, the other temporal model considered by the group, have received much hardware attention. Guan et al.~\cite{guan2017lstm} build an LSTM accelerator with a MicroBlaze processor on an AXI bus using HLS, Han et al.~\cite{han2017ese} compress an LSTM by about $20\times$ and run it on an FPGA with large energy-efficiency gains over CPU and GPU, and He et al.~\cite{he2021lstm} present an FPGA LSTM acceleration engine for deep-learning frameworks. Qian et al.~\cite{qian2023lstm,qian2024jsa} generate parameterised LSTM accelerators for a small FPGA with a sweep of resources, power and energy, and their ElasticAI workflow~\cite{qian2023elasticai} pairs an accelerator generator with a hardware platform for measuring the result. These works build per-model hardware for dense networks, whereas our core is programmed at run time. The overhead of deploying an accelerator, as opposed to its raw speed, has been characterised for FPGA accelerators in general by Cooke and Fahmy~\cite{cooke2020latency}; we apply that viewpoint to a spiking accelerator on a soft core.
+
+\subsection{Comparison}
+Table~\ref{tab:positioning} positions this paper against selected related work. The gap addressed here is the combination in the last row: an automatic, verified path from Nengo to a standard embedded model format executed on a soft core with a runtime-programmable accelerator. \TBD{state the novelty claim precisely after the literature review; the searches done so far did not find an equivalent flow, which does not prove that none exists}
+
+\begin{table*}[!t]
+\centering
+\caption{Positioning against selected related work (first pass).}
+\label{tab:positioning}
+\small
+\begin{tabular}{@{}p{3.3cm}p{3.6cm}p{4.6cm}p{4.6cm}@{}}
+\toprule
+Work & Model source & Execution platform & Evaluation focus \\
+\midrule
+Morcos et al.~\cite{morcos2018nef} & Nengo (NEF) & FPGA with PYNQ host & speed and power vs.\ mobile GPU \\
+Blouw et al.~\cite{blouw2019kws} & Nengo & Loihi, CPU, GPU, Jetson, Movidius & energy per inference \\
+FeNN~\cite{aizaz2025fenn} & hand-written assembly & RISC-V soft vector processor & accuracy, latency, energy \\
+Spike-RISC~\cite{akdeniz2025spikerisc} & hand-built, 8-bit LIF & RISC-V with custom instructions & energy, latency \\
+Manor, Greenberg~\cite{manor2022tflm} & TFLite (int8) & MCU with custom accelerator & inference time \\
+Qian et al.~\cite{qian2023lstm} & trained LSTM & generated RTL on small FPGA & resources, power, energy \\
+\textbf{This paper} & Nengo $\rightarrow$ TFLite & MicroBlaze with runtime-programmable core & accuracy vs.\ Nengo, latency, resources, \TBD{energy} \\
+\bottomrule
+\end{tabular}
+\end{table*}
