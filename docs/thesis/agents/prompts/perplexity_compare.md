@@ -16,3 +16,7 @@ Tasks:
 5. **If the planned items were completed** (energy measurement, integration study with stream-coupled custom instructions on a RISC-V core, a second neuron model, an application benchmark): which ones would change the verdict, and in what order of value for effort.
 
 Be direct and critical; do not flatter. State your uncertainty and the limits of your search. Output as numbered sections matching the tasks.
+
+IMPORTANT for automatic processing: the very last two lines of your answer must be exactly
+`OVERALL VERDICT: <one of: sufficient as is | sufficient if | insufficient>` and
+`MINIMUM ADDITIONS: <semicolon-separated list, or none>`.

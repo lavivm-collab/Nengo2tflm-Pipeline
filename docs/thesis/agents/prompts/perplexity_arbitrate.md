@@ -18,3 +18,5 @@ Output format:
 3. **Sources**: a list of links with DOI where applicable, and for each the one sentence you relied on.
 4. **What to change in the paper (if anything)**: the minimal precise change, or "no change".
 5. **Confidence**: high / medium / low, and what would raise it.
+
+IMPORTANT for automatic processing: the very last line of your answer must be exactly `VERDICT: <one of: reviewer is right | author is right | both partly right | cannot be decided>`.

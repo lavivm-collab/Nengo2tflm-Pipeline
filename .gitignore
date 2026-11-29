@@ -1,2 +1,4 @@
 /src/dest/
 /firmware/generated/
+docs/thesis/agents/build/
+docs/thesis/agents/api_usage.jsonl

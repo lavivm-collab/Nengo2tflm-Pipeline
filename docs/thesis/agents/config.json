@@ -1,0 +1,25 @@
+{
+  "_comment": "Edit by the user only. allow_external_send is the user's explicit consent to send the paper text and FACTS.md to the services below. Keys are NOT stored here: set the environment variables named in key_env, or put KEY=VALUE lines in the env_file (outside the repository).",
+  "allow_external_send": false,
+  "paper_dir": "docs/thesis/overleaf_ieee",
+  "env_file": "~/.thesis_agents.env",
+  "gemini": {
+    "endpoint_base": "https://generativelanguage.googleapis.com/v1beta",
+    "model": "SET-ME (run: python docs/thesis/agents/tools/loop.py list-gemini-models)",
+    "key_env": "GEMINI_API_KEY",
+    "max_output_tokens": 16000,
+    "temperature": 0.2
+  },
+  "perplexity": {
+    "endpoint": "https://api.perplexity.ai/chat/completions",
+    "model_arbitrate": "sonar-pro",
+    "model_compare": "sonar-deep-research",
+    "key_env": "PERPLEXITY_API_KEY"
+  },
+  "limits": {
+    "max_rounds": 4,
+    "max_api_calls_total": 60,
+    "max_chars_per_call": 400000,
+    "no_progress_rounds": 2
+  }
+}

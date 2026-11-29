@@ -1,4 +1,6 @@
-# Step by step (for the user)
+# Step by step (for the user): MANUAL mode
+
+> The automatic mode, where Claude runs the whole loop itself, is described in `AUTO_LOOP.md` (one-time setup of keys and consent, then "run the loop"). The manual mode below needs no keys and no cost.
 
 Roles: Claude Code writes (only writer, source of truth), Gemini Pro reviews diction and correctness, Perplexity judges disputes and the worth of the work. You are the relay: you carry files between them. You never edit the paper.
 

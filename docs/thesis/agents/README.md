@@ -22,7 +22,9 @@ The paper in `docs/thesis/overleaf_ieee/` is written only by Claude. Nobody edit
 ```
 agents/
   README.md          roles and rules (this file)
-  STEPS.md           the step-by-step procedure for the user
+  STEPS.md           the manual step-by-step procedure for the user (no keys needed)
+  AUTO_LOOP.md       the automatic loop run by Claude: setup, milestones, halts, cost, safety
+  config.json        limits, models, consent flag (edited by the user only)
   FACTS.md           generated facts sheet: numbers + sources + what is NOT done
   CONTRIBUTIONS.md   the claimed main and minor contributions (what Perplexity judges)
   LOG.md             every round: findings, decisions, disputes, verdicts
@@ -30,5 +32,6 @@ agents/
   disputes/          one file per dispute (template: _template.md)
   inbox/gemini/      the user saves Gemini's answers here (R1.md, R2.md, ...)
   inbox/perplexity/  the user saves Perplexity's answers here
-  tools/             make_facts.py, verify_refs.py
+  triage/            Claude's decision on every finding, per round
+  tools/             make_facts.py, verify_refs.py, agents_api.py, loop.py
 ```
