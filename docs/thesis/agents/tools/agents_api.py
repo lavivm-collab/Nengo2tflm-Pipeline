@@ -92,6 +92,8 @@ def gemini_generate(ag, cfg, system_prompt, user_text, json_mode=True, mock=Fals
     if mock:
         return MOCK_GEMINI
     gate(ag, cfg, len(system_prompt) + len(user_text), mock)
+    if g.get("backend", "api") == "cli":
+        return gemini_cli(ag, cfg, system_prompt, user_text)
     if g["model"].startswith("SET-ME"):
         raise AgentError("choose the Gemini model in config.json (run: loop.py list-gemini-models)")
     key = get_key(g, cfg)
@@ -113,6 +115,28 @@ def gemini_generate(ag, cfg, system_prompt, user_text, json_mode=True, mock=Fals
     except AgentError:
         log_call(ag, "gemini", model, len(system_prompt) + len(user_text), 0, False)
         raise
+
+
+def gemini_cli(ag, cfg, system_prompt, user_text):
+    """Gemini CLI in non-interactive mode, signed in with the user's Google account (their plan, no API key).
+    The instructions and the material travel on standard input; -p only carries a short fixed sentence, so that no quoting problem
+    can arise on Windows (the CLI is a .cmd shim there). The user must have signed in once, interactively, with `gemini`."""
+    import shutil
+    import subprocess
+    g = cfg["gemini"]
+    exe = shutil.which(g.get("cli_command", "gemini"))
+    if not exe:
+        raise AgentError("the Gemini CLI is not installed or not on PATH (install: npm install -g @google/gemini-cli, then run `gemini` once and sign in)")
+    cmd = [exe, "-p", "Follow the instructions at the top of the standard input exactly. Output only what they ask for."]
+    if g.get("model") and not str(g["model"]).startswith("SET-ME"):
+        cmd += ["-m", g["model"]]
+    stdin = system_prompt + "\n\n=== MATERIAL ===\n" + user_text
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+    ok = r.returncode == 0 and bool(r.stdout.strip())
+    log_call(ag, "gemini-cli", g.get("model") or "default", len(stdin), len(r.stdout), ok)
+    if not ok:
+        raise AgentError("Gemini CLI failed (exit %d): %s" % (r.returncode, (r.stderr or r.stdout)[:400].strip()))
+    return r.stdout
 
 
 # ---------------------------------------------------------------------------------------------- Perplexity

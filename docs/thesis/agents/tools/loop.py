@@ -116,6 +116,25 @@ def jsave(path, obj):
     json.dump(obj, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 
 
+class WaitForUser(Exception):
+    pass
+
+
+def pplx_answer(c, kind, name, system, user):
+    """Perplexity answer for one task. api: call it. manual: use inbox/perplexity/<name>.md if the user saved it, else write
+    outbox/perplexity/<name>.md (prompt + material, ready to paste) and halt."""
+    inbox = p("inbox", "perplexity", name + ".md")
+    if MOCK or c["perplexity"].get("backend", "api") == "api":
+        model = c["perplexity"]["model_compare" if kind == "compare" else "model_arbitrate"]
+        return api.perplexity_chat(AG, c, model, system, user, mock=MOCK)
+    if os.path.exists(inbox):
+        return open(inbox, encoding="utf-8").read(), []
+    os.makedirs(p("outbox", "perplexity"), exist_ok=True)
+    out = p("outbox", "perplexity", name + ".md")
+    open(out, "w", encoding="utf-8").write(system + "\n\n=== MATERIAL ===\n" + user + "\n")
+    raise WaitForUser("Perplexity (manual mode): open outbox/perplexity/%s.md, paste the whole file into Perplexity, save its answer as inbox/perplexity/%s.md, then tell Claude to continue" % (name, name))
+
+
 # ------------------------------------------------------------------------------------------------ commands
 def cmd_package(a):
     c = cfg()
@@ -193,9 +212,10 @@ def cmd_arbitrate(a):
         if d["decision"] != "dispute" or d.get("verdict"):
             continue
         body = open(p(d["dispute_file"]), encoding="utf-8").read()
-        text, cites = api.perplexity_chat(AG, c, c["perplexity"]["model_arbitrate"], prompt_body("perplexity_arbitrate.md"), body, mock=MOCK)
-        out = text.rstrip() + "\n\n## Sources reported by the API\n" + "\n".join("- %s" % u for u in cites) + "\n"
-        open(p("inbox", "perplexity", "R%d-%s.md" % (n, fid)), "w", encoding="utf-8").write(out)
+        name = "R%d-%s" % (n, fid)
+        text, cites = pplx_answer(c, "arbitrate", name, prompt_body("perplexity_arbitrate.md"), body)
+        if cites:
+            open(p("inbox", "perplexity", name + ".md"), "w", encoding="utf-8").write(text.rstrip() + "\n\n## Sources reported by the API\n" + "\n".join("- %s" % u for u in cites) + "\n")
         d["verdict"] = last_verdict(text, "VERDICT") or "unparsed"
         print("%s: verdict = %s" % (fid, d["verdict"]))
     jsave(p("triage", "R%d.json" % n), t)
@@ -208,8 +228,9 @@ def cmd_compare(a):
     keep = [k for k in paper if any(x in k for x in ("abstract", "introduction", "related", "conclusion"))]
     body = "%s\n\n=== PAPER TEXT (abstract, introduction, related work, conclusion; LaTeX source) ===\n%s\n\n=== REFERENCES ===\n%s\n" % (
         open(p("CONTRIBUTIONS.md"), encoding="utf-8").read(), "\n".join("%% ===== %s =====\n%s" % (k, paper[k]) for k in keep), refs)
-    text, cites = api.perplexity_chat(AG, c, c["perplexity"]["model_compare"], prompt_body("perplexity_compare.md"), body, mock=MOCK)
-    open(p("inbox", "perplexity", "R%d-compare.md" % n), "w", encoding="utf-8").write(text.rstrip() + "\n\n## Sources reported by the API\n" + "\n".join("- %s" % u for u in cites) + "\n")
+    text, cites = pplx_answer(c, "compare", "R%d-compare" % n, prompt_body("perplexity_compare.md"), body)
+    if cites:
+        open(p("inbox", "perplexity", "R%d-compare.md" % n), "w", encoding="utf-8").write(text.rstrip() + "\n\n## Sources reported by the API\n" + "\n".join("- %s" % u for u in cites) + "\n")
     ov = last_verdict(text, "OVERALL VERDICT") or "unparsed"
     add = last_verdict(text, "MINIMUM ADDITIONS") or ""
     jsave(p("triage", "R%d-compare.json" % n), {"round": n, "paper_hash": h, "overall_verdict": ov, "minimum_additions": add})
@@ -317,8 +338,11 @@ def cmd_list_models(a):
 def cmd_check_api(a):
     c = cfg()
     print("gemini:", api.gemini_generate(AG, c, "Answer with the single word OK.", "Say OK.", json_mode=False, mock=MOCK)[:80])
-    t, _ = api.perplexity_chat(AG, c, c["perplexity"]["model_arbitrate"], "Answer with the single word OK.", "Say OK.", mock=MOCK)
-    print("perplexity:", t[:80])
+    if MOCK or c["perplexity"].get("backend", "api") == "api":
+        t, _ = api.perplexity_chat(AG, c, c["perplexity"]["model_arbitrate"], "Answer with the single word OK.", "Say OK.", mock=MOCK)
+        print("perplexity:", t[:80])
+    else:
+        print("perplexity: manual mode (no call)")
 
 
 def main():
@@ -338,6 +362,9 @@ def main():
           "disputes": cmd_disputes, "arbitrate": cmd_arbitrate, "compare": cmd_compare, "verify-refs": cmd_verify_refs, "status": cmd_status}[a.command]
     try:
         fn(a)
+    except WaitForUser as e:
+        print("WAITING FOR THE USER: %s" % e)
+        sys.exit(3)
     except api.AgentError as e:
         print("STOP: %s" % e)
         sys.exit(3)

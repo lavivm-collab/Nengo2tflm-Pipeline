@@ -4,17 +4,22 @@
   "paper_dir": "docs/thesis/overleaf_ieee",
   "env_file": "~/.thesis_agents.env",
   "gemini": {
+    "backend": "cli",
+    "cli_command": "gemini",
+    "model": "",
     "endpoint_base": "https://generativelanguage.googleapis.com/v1beta",
-    "model": "SET-ME (run: python docs/thesis/agents/tools/loop.py list-gemini-models)",
     "key_env": "GEMINI_API_KEY",
     "max_output_tokens": 16000,
-    "temperature": 0.2
+    "temperature": 0.2,
+    "_note": "backend 'cli' uses the Gemini CLI signed in with the user's Google account (their plan); 'api' uses an API key (billed separately). model '' = the CLI default."
   },
   "perplexity": {
     "endpoint": "https://api.perplexity.ai/chat/completions",
     "model_arbitrate": "sonar-pro",
     "model_compare": "sonar-deep-research",
-    "key_env": "PERPLEXITY_API_KEY"
+    "key_env": "PERPLEXITY_API_KEY",
+    "backend": "manual",
+    "_note": "backend 'manual': the loop writes outbox/perplexity files to paste into Perplexity and halts until the answers are saved in inbox/perplexity; 'api' calls the API (billed separately)."
   },
   "limits": {
     "max_rounds": 4,
