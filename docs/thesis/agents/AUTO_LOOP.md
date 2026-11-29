@@ -2,17 +2,15 @@
 
 Claude Code runs `tools/loop.py` in its session: it asks Gemini to review the paper, decides on every finding itself (accept, reject, dispute), edits the paper, sends the disputes to Perplexity, asks Perplexity to judge the work, verifies the references, and repeats until a stop milestone is reached. The user is needed only for the one-time setup and for the facts and measurements the loop cannot produce.
 
-## One-time setup (the user)
-1. **Keys.** Create an API key for Gemini (Google AI Studio) and one for Perplexity (API console). Do not paste them anywhere in chat or in the repo. Put them in the file `C:\Users\<you>\.thesis_agents.env` (outside the repository), two lines:
-   ```
-   GEMINI_API_KEY=...
-   PERPLEXITY_API_KEY=...
-   ```
-   or set them as user environment variables and restart the Claude Code session.
-2. **Billing.** The APIs are billed separately from the Gemini Pro and Perplexity Pro apps. Use a paid Gemini tier, not the free tier: the free tier may use prompts to improve Google's products, which is not appropriate for unpublished work. Set a spending limit in each provider's console. Check whether your Perplexity plan still includes API credit (sources disagree).
-3. **Consent.** Edit `config.json` and set `"allow_external_send": true`. This is the explicit permission to send the paper text and FACTS.md to Google and Perplexity; without it the tool refuses every call. Confirm first that the university allows it.
-4. **Gemini model.** Ask Claude to run `loop.py list-gemini-models` and choose the Pro model; Claude writes it into `config.json`. (The Perplexity endpoint and models are also in `config.json`; Perplexity's changelog says the Sonar chat endpoint is moving to an "Agent API", so `check-api` is run first.)
-5. Say: **"run the loop"**.
+## One-time setup (the user), using the university Gemini plan
+Gemini runs through the **Gemini CLI**, signed in with the university Google account, so it uses the plan and needs no API key. Perplexity runs in **manual** mode by default (a few pastes per round, no API cost); an API mode exists if you prefer.
+1. **Permission.** Confirm that the university allows sending the draft to Google and Perplexity. For a university (Workspace for Education) account, Google's education terms say, as far as I could see, that the data is not used to train models; check your institution's terms.
+2. **Install the Gemini CLI** (needs Node.js, which is on your PC): `npm install -g @google/gemini-cli`. Run `gemini` once in a terminal, choose *Sign in with Google*, and sign in with the **university account** in the browser. Whether a university account may use the CLI depends on how the university configured Workspace; if sign-in is refused, tell Claude (fallbacks: an API key from Google AI Studio with its free-tier limits and data-use caveat, or the manual relay of `STEPS.md`).
+3. **Consent.** In `config.json` set `"allow_external_send": true`. Without it the tool refuses every call.
+4. **Perplexity** (default, `"backend": "manual"`): nothing to install. When the loop needs a verdict it writes `outbox/perplexity/<name>.md`, stops and tells you; you paste that file into Perplexity, save its answer as `inbox/perplexity/<name>.md` and say "continue". To automate this too: set `"backend": "api"`, create a Perplexity API key and put `PERPLEXITY_API_KEY=...` in `C:\Users\<you>\.thesis_agents.env` (the API is billed separately from the Pro app).
+5. Say **"run the loop"**. Claude starts with `check-api` (a tiny test call).
+
+The loop pauses only at the Perplexity steps (manual mode), at the halt conditions, and when it needs a fact or measurement from you.
 
 ## What one round does (all automatic except the writing decisions, which are Claude's own)
 1. `review`: Gemini reviews the current paper source against `FACTS.md` and returns findings as JSON (diction and correctness, severity, quote, fix).
@@ -44,8 +42,8 @@ The loop ends with **DONE** when M1 to M5 hold. Any edit changes the hash, so a 
 - new measurements: energy, optimised baseline, core time, a RISC-V core, SCTN, an application;
 - the decision to disclose AI use and the final read by the supervisor.
 
-## Cost (rough, unverified estimates)
-A review call sends about 100,000 characters (about 25,000 to 30,000 tokens) and gets a few thousand tokens back; an arbitration call is small; a comparison with `sonar-deep-research` is the most expensive call (the sources I found suggest of the order of a dollar or less). A full loop of up to four rounds should therefore cost a few dollars in total, but prices change and some pricing pages disagree: check the providers' current pricing and set spending limits. The call budget in `config.json` caps the number of calls.
+## Cost
+With the CLI and the manual Perplexity mode there is **no API cost**; usage counts against your plan's limits (Google lists daily request caps per plan for the CLI). If you switch to the APIs: a review call sends about 100,000 characters (about 25,000 to 30,000 tokens) and gets a few thousand tokens back; an arbitration call is small; a comparison with `sonar-deep-research` is the most expensive call (the sources I found suggest of the order of a dollar or less). A full loop of up to four rounds should therefore cost a few dollars in total, but prices change and some pricing pages disagree: check the providers' current pricing and set spending limits. The call budget in `config.json` caps the number of calls.
 
 ## Safety
 - Gemini and Perplexity never edit the paper; only Claude does.

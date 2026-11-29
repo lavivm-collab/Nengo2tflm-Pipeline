@@ -131,7 +131,10 @@ def gemini_cli(ag, cfg, system_prompt, user_text):
     if g.get("model") and not str(g["model"]).startswith("SET-ME"):
         cmd += ["-m", g["model"]]
     stdin = system_prompt + "\n\n=== MATERIAL ===\n" + user_text
-    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+    import tempfile
+    # run in an empty temporary directory: the CLI is an agent and must not see or touch the repository
+    with tempfile.TemporaryDirectory() as empty:
+        r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, cwd=empty)
     ok = r.returncode == 0 and bool(r.stdout.strip())
     log_call(ag, "gemini-cli", g.get("model") or "default", len(stdin), len(r.stdout), ok)
     if not ok:
