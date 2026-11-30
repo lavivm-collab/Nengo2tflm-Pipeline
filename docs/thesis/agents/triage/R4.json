@@ -1,0 +1,214 @@
+{
+ "round": 4,
+ "paper_hash": "0f37b39536817a69",
+ "findings": {
+  "F1": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Checked: the current HLS source has no DEPENDENCE directive; the paper now says so and calls the explanation a hypothesis that does not match the tool's usual analysis. TBDs for the HLS report kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F2": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F3": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F4": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F5": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F6": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F7": {
+   "decision": "dispute",
+   "status": "verdict_applied",
+   "reason": "Judge: all four FeNN details confirmed from the arXiv full text; no change.",
+   "counter": "The author recalls these FeNN details from earlier reading of the paper, but only the architecture (RISC-V soft vector processor, 16-bit SIMD, stochastic rounding) was verified in this session.",
+   "evidence": "None in the repository (bibliography entry aizaz2025fenn).",
+   "question": "Does the FeNN paper (Aizaz, Knight, Nowotny, NICE 2025, arXiv 2506.11760) state: (a) that FeNN is programmed in assembly (hand-written); (b) that it is evaluated on a spiking speech benchmark; (c) that latency is compared with an embedded GPU and with published Loihi results; (d) that energy is compared with an embedded GPU and a CPU and measured at the wall socket? Answer each part separately and say 'not found' for any part you cannot confirm.",
+   "verdict": "author is right",
+   "dispute_file": "disputes/R4-F7.md"
+  },
+  "F8": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "'sparsity-aware' removed; only the verified 'custom vector instructions' remain.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F9": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F10": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F11": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "TBD added: whether the MicroBlaze has a hardware FPU must be confirmed by the user.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F12": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "TBD added: the user must confirm from the C-simulation log that all four mutants were caught.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F13": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F14": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim aligned with the body or softened (conclusion on the hazard, fusion conditions in the abstract, Spike-RISC uses LIF, attribution wording, speed-up caveat, software-time attribution).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F15": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F16": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F17": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F18": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F19": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F20": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F21": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F22": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F23": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording, definition or terminology fix applied as proposed (error definition, float bit-pattern item dropped, block-RAM sentence, rounding, duplicate sentence, speed-up column, Table I cell, hyphenation, HLS defined at first use, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  }
+ }
+}

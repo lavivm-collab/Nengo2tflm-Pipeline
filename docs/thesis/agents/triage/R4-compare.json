@@ -1,0 +1,6 @@
+{
+ "round": 4,
+ "paper_hash": "7a99460e4d052a71",
+ "overall_verdict": "sufficient if",
+ "minimum_additions": "optimized software baseline (-o2, caches, fpu) with re-measured speed-ups; direct timing breakdown of core compute vs axi-lite vs driver software; related work and quantitative positioning against nengofpga/morcos 2018, nir, cfu playground and quantisenc/pronto; precise statement of the student's contribution vs the group's existing accelerator and platform; one non-synthetic nengo model run end to end; spike-match statistics reported separately from decoded-output error; abstract reworded from \"nengo model\" to \"nengo ensemble\""
+}

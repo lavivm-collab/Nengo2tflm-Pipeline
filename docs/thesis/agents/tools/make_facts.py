@@ -39,10 +39,17 @@ w("- per-case table: name | neurons x dims | steps | spikes | sw err | core err 
 for r in sweep:
     w("  - %s | %dx%d | %d | %d | %.1e | %.1e | %s | %.1f | %.2f | %.0fx" % (r["name"], r["n"], r["d"], r["steps"], r["spikes"], r["sw_err"], r["hw_err"],
       "identical" if r["hw_sw_identical"] else "%.1e" % r["hw_vs_sw"], r["sw_ms"], r["hw_ms"], r["speedup"]))
+w("- sweep inputs (src/make_reference_data.py): every dimension k is a sine completing 1.5 + 0.5k cycles over the run; some cases use other time steps and time constants")
 w("- timing is end to end per timestep from the hardware timer (tick 10.24 us, 24-bit counter), includes the test application's own per-step work (input copy, output comparison), software build -O0, caches disabled")
+sw_per_neuron = [r["sw_ms"] / r["n"] for r in sweep if r["n"] >= 4 and r["d"] <= 5]
+w("- software time per neuron per step, cases with >= 4 neurons and <= 5 dimensions: %.1f to %.1f ms (computed: sw ms / neurons)" % (min(sw_per_neuron), max(sw_per_neuron)))
+w("- timer: 24-bit counter, tick 10.24 us -> wraps after %.0f s (computed: 2^24 x 10.24 us)" % (2 ** 24 * 10.24e-6))
+w("- HLS cycle estimate for 32 x 128 at 100 MHz: %.2f ms (computed: (2.5 x 32 x 128 + 2 x 32) cycles x 10 ns); an estimate, not a measurement" % ((2.5 * 32 * 128 + 64) * 10e-9 * 1e3))
 w("")
 w("## 2. Board results: bare-metal core test and regression (docs/accel_tflm_integration/board_run_2026-10-18/)")
 w("- bare-metal test: 5 networks (2 neurons 1-D, 32 neurons 2-D, 20 neurons dt 2 ms, 16 neurons no synapse, 30 neurons 5-D), 0 spike flips, 0 bad status, 0 timeouts; max errors: spike amplitude 6.1e-8, voltage 4.8e-5, decoded 4.8e-7, filtered output 4.8e-7")
+w("- bare-metal test steps per network: 1000, 600, 600, 500, 500 (uart_board_test.log); Nengo spikes 93, 1824, 996, 534, 1226")
+w("- regression runs are whole-run times: the longest, 153.7 s (software back end, ens50_2d, 800 steps), is below the 172 s timer wrap; errors vs Nengo 1.83e-7, 1.69e-7, 1.46e-7; hardware vs software 0.00e+00 where both ran")
 w("- regression app: two_neurons 1.8e-7, ens50_2d (software only, does not fit the 32-neuron core) 1.7e-7, ens32_4d 1.5e-7 vs Nengo; software 8.90 s / 153.7 s / 87.0 s, core 1.79 s / - / 1.85 s")
 w("")
 w("## 3. Hardware (docs/accel_tflm_integration/vivado_project_check.md)")
@@ -50,11 +57,36 @@ w("- device XCZU3EG (70,560 LUT, 141,120 FF, 432 BRAM18 = 216 tiles, 360 DSP); V
 w("- whole design after implementation: 49,379 LUT (69.98%), 47,010 FF (33.31%), 44.5 BRAM tiles (20.60%), 241 DSP (66.94%); WNS +1.376 ns, WHS +0.010 ns, 98,676 nets routed, 0 DRC errors; Vivado power estimate 2.663 W (an estimate, not a measurement)")
 w("- core alone: Vivado synthesis 15,705 LUT, 14,640 FF, 24 BRAM tiles, 76 DSP; HLS estimate 22,948 LUT, 23,517 FF, 64 BRAM18 (32 tiles), 66 DSP")
 w("- core base address for the MicroBlaze 0xA0000000 (64 KB window); BSP lists 0x80020000 (the core's own master view); core master sees DDR 0x00000000-0x7FFFFFFF")
+w("- HLS testbench tolerances (lif_accel_tb.cpp): spike amplitude 1e-6; decoded 1e-4; output 1e-5; voltage 2e-5 vs float32 Nengo and 2e-4 vs float64 Nengo; spikes exact, no flips")
+w("- Vivado power estimate 2.663 W (2.346 W dynamic, 0.317 W static), confidence level medium in the tool report (vivado_project_check.md)")
+w("- timed region of the TFLM app (accel_verify_app/main.cc): input copy, Invoke, per-output comparison and storing of the raw bits; the UART dump is after the timed loop; the fusion pass requires matching input and output dimensions (src/converter.py)")
+w("- hls4ml abstract (Duarte et al., JINST 13 P07027, 2018): latency on the scale of 100 ns for the example jet-substructure model; ESE abstract (Han et al., FPGA 2017): LSTM model size compressed by 20x (10x pruning, 2x quantization); both checked by the judge subagent, loop round 2")
+w("- FeNN (Aizaz et al., NICE 2025, DOI 10.1109/NICE65350.2025.11065891): RISC-V-based soft vector processor tightly coupled to its own scalar core, SIMD over 16-bit values with stochastic rounding; Spike-RISC (Akdeniz et al., IEEE Access 2025, DOI 10.1109/ACCESS.2025.3577946): weights quantized to eight bits, custom vector instructions for LIF neurons (both checked by the judge subagent, loop round 3; the FeNN 16-bit detail from the full text via a tool paraphrase)")
+w("- FeNN full text (arXiv 2506.11760): hand-coded RISC-V assembly; Spiking Heidelberg Digits benchmark; faster than an embedded GPU (Jetson Orin Nano, GeNN) and than the Loihi time reported by Rao et al.; about half the energy of the Jetson GPU and a third of the Jetson CPU, power measured at the mains socket (checked by the judge subagent, loop round 4)")
+w("- prior work, read by the judge subagent (loop round 4): Morcos et al. FPT 2018 (full text) uses rectified-linear non-spiking neurons, fixed point, and reports representational error against a floating-point design; with I/O through the ARM core by DMA every step the step time of small networks is dominated by the transfer; NengoFPGA documentation (read 2026-11-30, nengo.ai/nengo-fpga/api.html) lists the neuron types RectifiedLinear and SpikingRectifiedLinear (not LIF), runs one ensemble on a PYNQ or DE1-SoC board with the rest on a host PC (UDP), and has a recurrent (feedback) connection and PES learning; QUANTISENC (arXiv 2404.02248, abstract read 2026-11-30) is a software-configured digital LIF core with current-based synapses, fixed-point arithmetic, neuron dynamics settable at run time through control registers, integrated with a PyTorch SNN simulator; SONIC (Matinizadeh et al., ICONS 2024, DOI 10.1109/ICONS62911.2024.00014, Crossref-verified; found by web search: it integrates QUANTISENC, a generated SystemVerilog testbench PRONTO and system software, starting from Python specifications) is described by the external reviewer as using a MicroBlaze or ARM core with PetaLinux, only LIF parameters at run time, and 0.390 W dynamic power; those details are NOT verified by us. NengoFPGA documentation versions 0.2.2 (stable) and 0.2.3-dev both list the same two neuron types; NIR (Nature Communications 2024) links Nengo to Loihi 2, Speck, SpiNNaker 2 and Xylo and has no FPGA soft-core or TFLite target; Cooke and Fahmy (FPL 2020, abstract) study datacenter and network-attached FPGAs")
+w("- CFU Playground abstract (arXiv 2201.01863, ISPASS 2023): speedups between 55x and 75x (checked by the judge subagent, loop round 1)")
+w("- the capacity probes are copies of the same core source with only NEURONS_CAPACITY and MAX_DIM changed (limit_search.py), so they include the feedback matrix")
+w("- spike amplitude error in the bare-metal test and the HLS testbench is a RELATIVE error |got - want| / want, with want = 1/dt")
+w("- sweep encoders (make_reference_data.py): neuron i points mostly along axis (i // 2) % d with alternating sign plus a small dense random part so that every weight is non-zero")
+w("- kernel and core compute the synapse coefficient as -expm1(-dt/tau) (snn_math.h, lif_ensemble_accel.cc)")
+w("- slope of 0.43 ms per dimension is about 43000 cycles at an assumed 100 MHz clock (computed: 0.43 ms x 100 MHz); the 100 MHz is the HLS target clock, not a measured system clock")
+w("- HLS Fmax estimates: %.0f MHz at MAX_DIM 1, %.0f MHz at MAX_DIM 8 and above, %s MHz at MAX_DIM 2 and 4 (do not meet the 10 ns target)" % (float([r for r in summ if r["dims"] == "1"][0]["fmax_mhz"]), float([r for r in summ if r["dims"] == "8"][0]["fmax_mhz"]), " and ".join("%.0f" % float([r for r in summ if r["dims"] == d][0]["fmax_mhz"]) for d in ("2", "4"))))
+w("- core source (firmware/accel/lif_accel.cpp): unroll factors UF1 = UF2 = 4; status register 0 = ok, 1 = neuron count out of range, 2 = dimension out of range")
+w("- Vivado methodology check: 2 critical warnings, TIMING-4 and TIMING-27, on the audio clock chain clk_wiz_0 of the original platform design (vivado_project_check.md)")
+w("- HLS cycle estimate for 32 x 4: %.2f us at 100 MHz (computed: (2.5 x 32 x 4 + 2 x 32) cycles x 10 ns)" % ((2.5 * 32 * 4 + 64) * 10e-9 * 1e6))
+w("- RTL hazard: the first core version passed C simulation and failed RTL co-simulation (decoded vector wrong); linked to the LOOP_TRIPCOUNT lower bound, with which the encode/decode loops were pipelined at II=1; lowering the bound to 1 gave II=5 and RTL agreed with Nengo. NOT documented in the repository: which other outputs were wrong, and why the directive changed the schedule (open TBD in the paper)")
 w("- core built for 32 neurons x 128 dimensions; loop initiation interval 5 after the RTL hazard fix; HLS estimate of core cycles per step about 2.5*n*d + 2*n")
 w("")
 w("## 4. Capacity study, HLS estimates only (docs/accel_limits/summary.csv, probes.csv)")
 w("- %d HLS syntheses (all ok); budgets 216 BRAM18 (50%%) and 382 BRAM18 (88%%); logic nearly constant (LUT %d-%d, DSP %d-%d)" % (
     len(probes), min(int(p["lut"]) for p in probes), max(int(p["lut"]) for p in probes), min(int(p["dsp"]) for p in probes), max(int(p["dsp"]) for p in probes)))
+w("- over all %d probes: LUT %.1f-%.1f k, FF %.1f-%.1f k, DSP %d-%d (computed)" % (
+    len(probes), min(int(p["lut"]) for p in probes) / 1e3, max(int(p["lut"]) for p in probes) / 1e3,
+    min(int(p["ff"]) for p in probes) / 1e3, max(int(p["ff"]) for p in probes) / 1e3, min(int(p["dsp"]) for p in probes), max(int(p["dsp"]) for p in probes)))
+for b in ("comfortable_216", "hard_382"):
+    pr = [int(r["product"]) for r in summ if r["budget"] == b]
+    pr16 = [int(r["product"]) for r in summ if r["budget"] == b and int(r["dims"]) >= 16]
+    w("- weights (neurons x dimensions) that fit, budget %s: %d to %d over MAX_DIM 1-1024; %d to %d for MAX_DIM >= 16 (computed)" % (b, min(pr), max(pr), min(pr16), max(pr16)))
 for r in summ:
     w("  - MAX_DIM %s, budget %s BRAM18: max neurons %s (BRAM18 %s, LUT %s, DSP %s, Fmax %s MHz)" % (r["dims"], r["bram18_budget"], r["max_neurons"], r["bram18"], r["lut"], r["dsp"], r["fmax_mhz"]))
 w("- these configurations were NOT built into bitstreams and NOT run")
@@ -63,6 +95,7 @@ w("## 5. Method facts (from the repository; see docs/accel_tflm_integration/READ
 w("- converter: Nengo -> Keras custom layers -> TFLite with custom ops (LIFSpikeLayer, HardwareSynapseLayer), optional fusion pass fuse_lif_ensembles -> LIFEnsembleAccel (src/converter.py, checked by src/check_fusion.py)")
 w("- kernel: firmware/snn_kernels/lif_ensemble_accel.cc, software and accelerator back ends under one op name; refuses n>32 or d>128, threshold != 1, unaligned weights, second accelerated ensemble")
 w("- verification ladder: float64 mirror = Nengo; fusion check; HLS C-sim (4 mutants, negative control); RTL co-sim (found the II=1 hazard, fixed to II=5); host test with real TFLM + model of the AXI-Lite slave running the real HLS source; bare-metal board test; fused TFLM app + PC-side UART check")
+w("- the converter does not use NengoDL: it builds Keras custom layers from the solved Nengo model (src/converter.py); NengoDL is only the closest existing bridge to TensorFlow")
 w("- host test: hardware and software back ends identical, <= 2.4e-7 vs Nengo; a faulty core (adds 5e-3) is caught; the 50-neuron model is refused by the accelerator back end (host test only, not run on the board)")
 w("")
 w("## 6. NOT done / NOT measured (the paper must not claim these)")
@@ -70,10 +103,11 @@ for x in ["energy per timestep (no measurement; the 2.663 W figure is a Vivado e
           "software baseline with optimisation, caches, hardware FPU (all results use -O0, caches off)",
           "the core's own start-to-done time and the cost of one AXI-Lite access (the 'overhead dominates' explanation is an inference)",
           "MicroBlaze V or any RISC-V core (the soft core is the classic MicroBlaze)",
-          "SCTN neuron support",
+          "SCTN neuron support, and support for neuron models other than LIF (the supervisor wants both; meeting 2026-10-26)",
+          "a solution for loops (recurrent or feedback connections in the converted model): nothing implemented or verified; the supervisor wants it as a contribution",
           "an application benchmark (all networks are synthetic)",
           "more than one accelerated ensemble per model; ensembles without synapse are not fused",
-          "learning (PES) and feedback (compiled out of the built core)",
+          "learning (PES) is compiled out of the built core (ENABLE_PES 0); feedback is a run-time flag that the kernel switches off, and the feedback decoder matrix is still present in the core",
           "comparison with Dolev's ARM-driven design",
           "capacity configurations other than 32 x 128 built or run"]:
     w("- " + x)

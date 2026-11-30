@@ -1,14 +1,12 @@
 \begin{abstract}
-Spiking neural networks (SNNs) promise energy-efficient, event-driven computation, and the Nengo framework makes them practical to build, but running a Nengo model on a small programmable FPGA system still requires manual, per-network hardware work.
-This paper presents an automated and verified path from a Nengo model to a soft-core FPGA system with a dedicated accelerator.
-A converter turns Nengo ensembles into a standard TensorFlow Lite model whose custom operators carry the neuron and synapse constants, and a graph pass fuses each ensemble into one operator.
-A TensorFlow Lite for Microcontrollers (TFLM) kernel executes that operator either in software or on a leaky-integrate-and-fire (LIF) accelerator core attached to a MicroBlaze processor over AXI on an Ultra96-V2 board; one core, built once, serves every ensemble up to $32$ neurons and $128$ dimensions.
-The flow is verified at every level against Nengo itself, from a floating-point mirror through HLS C simulation and RTL co-simulation to the real board, which exposed a hazard that only RTL simulation can show.
-On the board, the accelerator reproduces Nengo's output with a largest error of $1.8\times10^{-7}$ over sixteen ensembles, bit-identical to the software kernel, and is $3\times$ to $61\times$ faster than the software kernel on the same processor.
-Measuring where the time goes shows that the accelerator's own computation is negligible and that the processor's work around it dominates, which motivates the integration study of this work.
+Spiking neural networks (SNNs) promise energy-efficient, event-driven computation, and the Nengo framework makes them easy to build, but running a Nengo model on a small FPGA system still takes manual, per-network hardware work.
+This paper presents an automated and verified path from a Nengo ensemble to a soft-core FPGA system.
+A converter turns the ensemble into a standard TensorFlow Lite model, a fusion pass reduces it to a single operator, and a kernel for TensorFlow Lite for Microcontrollers runs that operator either in software or on a spiking-neuron accelerator attached to a soft processor.
+Every stage is compared against the output of Nengo itself, from a software mirror through hardware simulation to the real board, and the hardware-simulation stage exposed a defect that software simulation cannot show.
+On the board, the accelerator reproduces the output of Nengo to within rounding error and is clearly faster than the unoptimized software kernel on the same processor, although the processor's work around the accelerator dominates the time per step.
 \TBD{one sentence with the main energy result and the final headline contribution, after the energy measurements and the supervisor's decision}
 \end{abstract}
 
 \begin{IEEEkeywords}
-Spiking neural networks, Nengo, FPGA, soft-core processor, hardware accelerator, TensorFlow Lite for Microcontrollers, hardware-software codesign, RISC-V.
+Spiking neural networks, Nengo, FPGA, soft-core processor, hardware accelerator, TensorFlow Lite for Microcontrollers, hardware-software codesign.
 \end{IEEEkeywords}

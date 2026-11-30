@@ -1,11 +1,13 @@
 # Writing the paper with three agents
 
+> **Default mode (no API credits):** all three roles run on your Claude plan. Claude Code is the writer; the *reviewer* (the Gemini role below) and the *judge* (the Perplexity role below) are separate Claude subagents started by the writer; Gemini and Perplexity themselves are optional back ends (see `AUTO_LOOP.md`). The real external check is the ready-made folder `docs/thesis/perplexity_package/`, which you paste into Perplexity yourself.
+
 ## Roles (fixed)
 | Agent | Role | Can do | Cannot do |
 |---|---|---|---|
 | **Claude Code** | **Single source of truth and the only writer.** Owns the LaTeX project, the data, the tables and figures, the references and git. | write and edit the paper, run the lint, verify references, counter reviewer points with evidence | accept a claim that is not backed by a repo file or a verified reference |
-| **Gemini Pro** | **Reviewer** for diction (language, clarity, style) and correctness (are the statements true, consistent and supported?). | find problems and propose wording | edit the paper, add numbers or references of its own |
-| **Perplexity** | **Judge** (1) when Claude and Gemini disagree: says who is right, with sources; (2) compares the work with other academic papers and says whether it justifies a master's thesis; lists main and minor contributions and whether each makes sense against other work. | rule, compare, list sources with DOIs | edit the paper; its references are candidates only until Claude verifies them |
+| **Reviewer** (Gemini role; default: a fresh Claude subagent) | **Reviewer** for diction (language, clarity, style) and correctness (are the statements true, consistent and supported?). | find problems and propose wording | edit the paper, add numbers or references of its own |
+| **Judge** (Perplexity role; default: a Claude subagent with web search; external check: Perplexity by hand) | **Judge** (1) when Claude and Gemini disagree: says who is right, with sources; (2) compares the work with other academic papers and says whether it justifies a master's thesis; lists main and minor contributions and whether each makes sense against other work. | rule, compare, list sources with DOIs | edit the paper; its references are candidates only until Claude verifies them |
 
 The paper in `docs/thesis/overleaf_ieee/` is written only by Claude. Nobody edits it in Overleaf: Overleaf is for compiling and reading.
 

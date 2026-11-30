@@ -1,0 +1,394 @@
+{
+ "round": 1,
+ "paper_hash": "54b4fe0c91c2e8e4",
+ "findings": {
+  "F1": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Title and keywords no longer claim a RISC-V core (the soft core is the classic MicroBlaze).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F2": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F3": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F4": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F5": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F6": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "Paper now states only what the repository documents (decoded vector wrong, cause linked to the LOOP_TRIPCOUNT lower bound, II=1 vs II=5) and carries TBDs. The user must check the RTL co-simulation log / HLS report for which outputs differed and why the directive changed the schedule.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F7": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "Paper now states only what the repository documents (decoded vector wrong, cause linked to the LOOP_TRIPCOUNT lower bound, II=1 vs II=5) and carries TBDs. The user must check the RTL co-simulation log / HLS report for which outputs differed and why the directive changed the schedule.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F8": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "The number is true and traceable (uart_board_test.log; src/make_reference_data.py; lif_accel.cpp); it was added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F9": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F10": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F11": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Threats to validity re-argued: both paths are -O0 with caches off, speed-ups may move either way; shared per-step cost lowers the ratio.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F12": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Threats to validity re-argued: both paths are -O0 with caches off, speed-ups may move either way; shared per-step cost lowers the ratio.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F13": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Reviewer right: the longest run is 153.7 s, below the 172 s wrap but close; sentence corrected and fact added.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F14": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F15": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Reviewer right: converter does not use NengoDL (grep of src/converter.py); sentence rewritten and fact added.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F16": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Abstract now says any single qualifying ensemble.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F17": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F18": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F19": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Unsupported 'few timer ticks' replaced by the regression errors recorded in FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F20": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "True (TIMING-4, TIMING-27 in vivado_project_check.md); named in the paper and added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F21": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened: no breakdown/profile/full-text read supports the stronger wording (BRAM share, causal attribution, order-of-magnitude claim).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F22": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened: no breakdown/profile/full-text read supports the stronger wording (BRAM share, causal attribution, order-of-magnitude claim).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F23": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened: no breakdown/profile/full-text read supports the stronger wording (BRAM share, causal attribution, order-of-magnitude claim).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F24": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim re-worded: inference or HLS estimate is no longer presented as a measurement; planned work is not presented as done.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F25": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened: no breakdown/profile/full-text read supports the stronger wording (BRAM share, causal attribution, order-of-magnitude claim).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F26": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F27": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F28": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "The number is true and traceable (uart_board_test.log; src/make_reference_data.py; lif_accel.cpp); it was added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F29": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "The number is true and traceable (uart_board_test.log; src/make_reference_data.py; lif_accel.cpp); it was added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F30": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Computed value 3.84 us added to FACTS.md and used in the paper.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F31": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "The number is true and traceable (uart_board_test.log; src/make_reference_data.py; lif_accel.cpp); it was added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F32": {
+   "decision": "dispute",
+   "status": "verdict_applied",
+   "reason": "Judge: author is right; 55x-75x is in the abstract of the cited paper; no change.",
+   "counter": "The author recalls the abstract of the CFU Playground paper stating speed-ups of 55x to 75x for its case studies, but has not re-read it in this session; the figure is kept in the paper only if a source confirms it.",
+   "evidence": "None in the repository. Bibliography entry prakash2023cfu (Prakash et al., ISPASS 2023).",
+   "question": "Does the CFU Playground paper (Prakash et al., 'CFU Playground: full-stack open-source framework for tiny machine learning (TinyML) acceleration on FPGAs', ISPASS 2023) state speed-ups of 55x to 75x (or other figures) in its case studies? Give the figures and where they are stated.",
+   "verdict": "author is right",
+   "dispute_file": "disputes/R1-F32.md"
+  },
+  "F33": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Citation scope narrowed: Guan and Han cited for accelerators, ElasticAI for the model-to-hardware flow.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F34": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F35": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened: no breakdown/profile/full-text read supports the stronger wording (BRAM share, causal attribution, order-of-magnitude claim).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F36": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F37": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F38": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Title and keywords no longer claim a RISC-V core (the soft core is the classic MicroBlaze).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F39": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F40": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F41": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F42": {
+   "decision": "reject",
+   "status": "rejected",
+   "reason": "IEEE style spells out 'Figure' at the start of a sentence and abbreviates 'Fig.' elsewhere; the paper follows that rule.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F43": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/logic fix applied as proposed (or equivalent); American spelling, AXI4-Lite, FlatBuffer, expanded abbreviations; figure arrow now points from DDR to the core.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  }
+ }
+}

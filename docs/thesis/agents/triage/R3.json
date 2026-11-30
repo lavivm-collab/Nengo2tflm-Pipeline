@@ -1,0 +1,268 @@
+{
+ "round": 3,
+ "paper_hash": "8f2fd39caa6b8171",
+ "findings": {
+  "F1": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F2": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Checked: the probes are copies of the same source with only two #defines changed; learning is compiled out, the feedback matrix is present. Paper and FACTS.md corrected (FACTS had wrongly said that feedback is compiled out).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F3": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Presented as an observation; the mechanism is stated as not established; TBD kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F4": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Reviewer right: the amplitude error is relative (|got-want|/want in the test sources); stated in the paper.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F5": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F6": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F7": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F8": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Magnitude reconciled in the paper: 0.43 ms is about 43,000 cycles at the assumed clock; access cost and per-value work were not measured.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F9": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F10": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F11": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F12": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F13": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F14": {
+   "decision": "dispute",
+   "status": "verdict_applied",
+   "reason": "Judge: both confirmed (FeNN 16-bit SIMD with stochastic rounding; Spike-RISC 8-bit weights). Table now says '8-bit weights, LIF vector instructions' instead of '8-bit LIF'.",
+   "counter": "The author recalls the 16-bit SIMD vector unit with stochastic rounding of FeNN and the 8-bit LIF of Spike-RISC from earlier reading of abstracts, but has not re-checked them in this session.",
+   "evidence": "None in the repository (bibliography entries aizaz2025fenn, akdeniz2025spikerisc).",
+   "question": "(a) Does the FeNN paper (Aizaz et al., NICE 2025) describe a custom 16-bit SIMD vector unit with stochastic rounding coupled to a RISC-V scalar core? (b) Does the Spike-RISC paper (Akdeniz et al., IEEE Access 2025) use 8-bit weights or an 8-bit LIF neuron? Give what each source says and where; say 'not found' if you cannot confirm a part.",
+   "verdict": "author is right",
+   "dispute_file": "disputes/R3-F14.md"
+  },
+  "F15": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Checked: kernel and core both use -expm1; stated in the paper.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F16": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F17": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F18": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording or number corrected as proposed; checked against make_reference_data.py and the HLS summary.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F19": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "Cannot be verified from the repository; the paper now carries a TBD (what the core replaced in the platform; the pointer register at 0x028).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F20": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "Cannot be verified from the repository; the paper now carries a TBD (what the core replaced in the platform; the pointer register at 0x028).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F21": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F22": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Claim softened to 'we are not aware', 'qualifying', 'compared with', 'to our knowledge', 'most of': the paper's own evidence (limited search, unread full texts) does not support the stronger wording.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F23": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F24": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F25": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F26": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F27": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F28": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F29": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Diction/style fix applied (hls4ml in its own clause, TFLM and AXI expanded, one NengoDL remark, handshake, time step, upright micro sign, sentence split).",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  }
+ }
+}

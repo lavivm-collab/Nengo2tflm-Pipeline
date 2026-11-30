@@ -13,6 +13,7 @@ Commands (all accept --workdir <agents dir> and --mock for tests without keys):
   arbitrate [--round N]        Perplexity rules on every dispute -> inbox/perplexity/R<N>-<id>.md
   compare [--round N]          Perplexity judges the work -> inbox/perplexity/R<N>-compare.md
   verify-refs [--round N]      check every DOI named by Perplexity against Crossref
+  (backend subagent in config.json: review/arbitrate/compare write outbox files and exit 4; the writer runs a subagent, saves its answer in the inbox, reruns)
   status                       compute the milestones, write STATUS.md, exit code 0 = done, 2 = continue, 3 = halt (needs the user)
 """
 import argparse
@@ -120,11 +121,29 @@ class WaitForUser(Exception):
     pass
 
 
+class WaitForSubagent(Exception):
+    pass
+
+
+NL = chr(10)
+SUB_HEADER = ("You are an independent %s in a writing workflow. Rules: read ONLY the file named in your task and nothing else in the repository; "
+              "never edit, create or delete any file; do not run commands that change anything; %s" + chr(10) * 2)
+
+
 def pplx_answer(c, kind, name, system, user):
     """Perplexity answer for one task. api: call it. manual: use inbox/perplexity/<name>.md if the user saved it, else write
     outbox/perplexity/<name>.md (prompt + material, ready to paste) and halt."""
     inbox = p("inbox", "perplexity", name + ".md")
-    if MOCK or c["perplexity"].get("backend", "api") == "api":
+    if c["perplexity"].get("backend") == "subagent" and not MOCK:
+        if os.path.exists(inbox):
+            api.log_call(AG, "judge-subagent", "claude", len(system) + len(user), os.path.getsize(inbox), True)
+            return open(inbox, encoding="utf-8").read(), []
+        os.makedirs(p("outbox", "judge"), exist_ok=True)
+        out = p("outbox", "judge", name + ".md")
+        hdr = SUB_HEADER % ("judge", "you may use web search and web fetch, but search with short generic queries (topics, titles, authors) and never paste text of the draft into a search; give only sources you actually found.")
+        open(out, "w", encoding="utf-8").write(hdr + system + NL * 2 + "=== MATERIAL ===" + NL + user + NL)
+        raise WaitForSubagent("judge: spawn a fresh subagent to read outbox/judge/%s.md and answer exactly as that file asks; save its answer verbatim as inbox/perplexity/%s.md; then run the same command again" % (name, name))
+    if MOCK or c["perplexity"].get("backend", "api") in ("api",):
         model = c["perplexity"]["model_compare" if kind == "compare" else "model_arbitrate"]
         return api.perplexity_chat(AG, c, model, system, user, mock=MOCK)
     if os.path.exists(inbox):
@@ -148,7 +167,20 @@ def cmd_review(a):
     c = cfg()
     n = a.round or next_round()
     text, h, _, _ = build_package(c)
-    raw = api.gemini_generate(AG, c, prompt_body("gemini_review_json.md"), text, json_mode=True, mock=MOCK)
+    if c["gemini"].get("backend") == "subagent" and not MOCK:
+        rawp = p("inbox", "reviewer_raw", "R%d.json" % n)
+        hp = p("outbox", "reviewer", "R%d.hash" % n)
+        if not os.path.exists(rawp):
+            os.makedirs(p("outbox", "reviewer"), exist_ok=True)
+            hdr = SUB_HEADER % ("reviewer", "no web access is needed. Your answer must be only the JSON the instructions ask for.")
+            open(p("outbox", "reviewer", "R%d.md" % n), "w", encoding="utf-8").write(hdr + prompt_body("gemini_review_json.md") + NL * 2 + "=== MATERIAL ===" + NL + text)
+            open(hp, "w").write(h)
+            raise WaitForSubagent("reviewer: spawn a FRESH subagent (different model tier from the writer) to read outbox/reviewer/R%d.md and answer with the JSON array only; save its answer verbatim as inbox/reviewer_raw/R%d.json; then run this command again" % (n, n))
+        raw = open(rawp, encoding="utf-8").read()
+        h = open(hp).read().strip() if os.path.exists(hp) else h
+        api.log_call(AG, "reviewer-subagent", "claude", len(text), len(raw), True)
+    else:
+        raw = api.gemini_generate(AG, c, prompt_body("gemini_review_json.md"), text, json_mode=True, mock=MOCK)
     items = api.parse_json_loose(raw)
     if isinstance(items, dict):
         items = items.get("findings", [])
@@ -310,8 +342,13 @@ def cmd_status(a):
     if cmp_ and cmp_["overall_verdict"] == "insufficient":
         halts.append("Perplexity judges the work insufficient: %s" % cmp_.get("minimum_additions", ""))
     tbd = count_tbd(c)
+    det = []
+    for nm, args in (("lint", [os.path.join(ROOT, "docs", "thesis", "overleaf_ieee", "tools", "lint_tex.py")]), ("number audit", [os.path.join(HERE, "audit_numbers.py")])):
+        r = subprocess.run([sys.executable] + args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            det.append("%s failed: %s" % (nm, " | ".join(r.stdout.strip().split(NL)[:4])))
     lines += ["| milestone | state |", "|---|---|",
-              "| M1 paper builds into a package (hash %s) | %s |" % (h_now, "yes"),
+              "| M1 paper lint and number audit pass (hash %s) | %s |" % (h_now, "yes" if not det else "NO: " + "; ".join(det)),
               "| M2 all findings of round %d decided and settled (none open) | %s |" % (n, ("no: no review yet" if not n else ("yes" if not unresolved else "NO: open %s" % unresolved))),
               "| M3 the CURRENT paper version was reviewed and Gemini returned no high/medium finding | %s |" % ("yes" if clean_review else ("no: review is outdated (paper changed since R%d)" % n if n and not fresh_review else "no: high/medium findings per round %s" % hm_by_round)),
               "| M4 Perplexity judged the CURRENT version: sufficient (as is / if) | %s |" % ("yes (%s)" % cmp_["overall_verdict"] if ok_cmp else ("no: verdict %s on an older version" % cmp_["overall_verdict"] if cmp_ else "no: not yet run")),
@@ -321,7 +358,7 @@ def cmd_status(a):
     lines += ["", "## Needs the user (the loop cannot do these)"]
     lines += ["- " + x for x in needs_user] + ["- Perplexity's minimum additions: " + x for x in mins]
     lines += ["- resolve the %d red TBD placeholders (facts only the user has): see TBD_LIST_IEEE.md" % tbd]
-    done = (not unresolved) and clean_review and ok_cmp and not halts
+    done = (not unresolved) and clean_review and ok_cmp and not halts and not det
     verdict = "DONE: all loop milestones reached (the remaining TBDs and additions need the user)" if done else ("HALT: needs the user" if halts else "CONTINUE")
     lines += ["", "## Result: %s" % verdict]
     open(p("STATUS.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
@@ -362,6 +399,9 @@ def main():
           "disputes": cmd_disputes, "arbitrate": cmd_arbitrate, "compare": cmd_compare, "verify-refs": cmd_verify_refs, "status": cmd_status}[a.command]
     try:
         fn(a)
+    except WaitForSubagent as e:
+        print("WAITING FOR A SUBAGENT: %s" % e)
+        sys.exit(4)
     except WaitForUser as e:
         print("WAITING FOR THE USER: %s" % e)
         sys.exit(3)

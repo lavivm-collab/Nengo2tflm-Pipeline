@@ -1,0 +1,10 @@
+# Numbers in the paper that are not facts about the results. One per line: token  # reason
+202   # "Month 202X" placeholder in the header (TBD)
+2021  # year of the TFLM paper named inside a TBD note
+3.3   # column width in cm (tabular, related-work table)
+3.6   # column width in cm
+4.6   # column width in cm
+5.6   # column width in cm (register-map table)
+3.4   # column width in cm
+8.6   # column width in cm
+2404.02248  # arXiv identifier of QUANTISENC inside a TBD note (reference to add)

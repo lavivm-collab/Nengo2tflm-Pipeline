@@ -1,0 +1,305 @@
+{
+ "round": 2,
+ "paper_hash": "96b5f67d1e8b0791",
+ "findings": {
+  "F1": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Overclaim removed: the inference/HLS estimate is described as indication; caveat on unoptimised baseline added; resource-use source stated.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F2": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Overclaim removed: the inference/HLS estimate is described as indication; caveat on unoptimised baseline added; resource-use source stated.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F3": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Hazard paragraph reduced to what the repository documents; mechanism presented as our unconfirmed explanation; TBDs for the co-simulation log and HLS report kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F4": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Reviewer right: NengoDL is not used by the converter; background and first gap re-worded.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F5": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Hazard paragraph reduced to what the repository documents; mechanism presented as our unconfirmed explanation; TBDs for the co-simulation log and HLS report kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F6": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Hazard paragraph reduced to what the repository documents; mechanism presented as our unconfirmed explanation; TBDs for the co-simulation log and HLS report kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F7": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Checked in accel_verify_app/main.cc: the UART dump follows the timed loop; stated in the paper and added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F8": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "100 MHz is the HLS target clock, not a measured system clock: marked as assumed; TBD for the measurement kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F9": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Sentence now says where spike identity is checked (register level) and what is compared through TFLM.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F10": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F11": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Overclaim removed: the inference/HLS estimate is described as indication; caveat on unoptimised baseline added; resource-use source stated.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F12": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Reviewer right: NengoDL is not used by the converter; background and first gap re-worded.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F13": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F14": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Applied: stream (get/put) links belong to the classic MicroBlaze; MicroBlaze V only as a RISC-V core with a custom-instruction interface; TBD kept.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F15": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Checked in src/converter.py: the pass requires equal input and output dimensions; stated in the paper.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F16": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "True and traceable (vivado_project_check.md; lif_accel_tb.cpp); added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F17": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "True and traceable (vivado_project_check.md; lif_accel_tb.cpp); added to FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F18": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Verified by the judge in round 1 (abstract of the cited paper); recorded in FACTS.md.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F19": {
+   "decision": "dispute",
+   "status": "verdict_applied",
+   "reason": "Judge: author is right (the figure is in the abstract of the cited paper); F20 wording made more precise.",
+   "counter": "The author recalls an inference latency of the order of 100 ns for a small classifier in the hls4ml paper, not re-read this session; keep only if a source confirms.",
+   "evidence": "None in the repository (bibliography entry duarte2018hls4ml).",
+   "question": "Does the hls4ml paper (Duarte et al., 'Fast inference of deep neural networks in FPGAs for particle physics', JINST 2018) report an inference latency of the order of 100 ns for a small classifier? Give the figure and where it is stated.",
+   "verdict": "author is right",
+   "dispute_file": "disputes/R2-F19.md"
+  },
+  "F20": {
+   "decision": "dispute",
+   "status": "verdict_applied",
+   "reason": "Judge: author is right (the figure is in the abstract of the cited paper); F20 wording made more precise.",
+   "counter": "The author recalls that the ESE paper (Han et al., FPGA 2017) compresses an LSTM by about 20x (pruning and quantization), not re-read this session; keep only if a source confirms.",
+   "evidence": "None in the repository (bibliography entry han2017ese).",
+   "question": "Does the ESE paper (Han et al., 'ESE: Efficient Speech Recognition Engine with Sparse LSTM on FPGA', FPGA 2017) state that the LSTM model is compressed by about 20x? Give the figure and where it is stated.",
+   "verdict": "author is right",
+   "dispute_file": "disputes/R2-F20.md"
+  },
+  "F21": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Softened to 'expected to reduce'; not synthesized.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F22": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F23": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F24": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Overclaim removed: the inference/HLS estimate is described as indication; caveat on unoptimised baseline added; resource-use source stated.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F25": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Overclaim removed: the inference/HLS estimate is described as indication; caveat on unoptimised baseline added; resource-use source stated.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F26": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F27": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F28": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F29": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "SIMD, FC, UART, DMA and PES expanded at first use.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F30": {
+   "decision": "reject",
+   "status": "rejected",
+   "reason": "Same as round 1 F42: IEEE style spells out 'Figure' at the start of a sentence.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F31": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F32": {
+   "decision": "needs_user",
+   "status": "needs_user",
+   "reason": "The paper now carries a TBD: the user must say why the instruction cache is disabled in the platform.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  },
+  "F33": {
+   "decision": "accept",
+   "status": "fixed",
+   "reason": "Wording fix applied as proposed.",
+   "counter": "",
+   "evidence": "",
+   "question": "",
+   "verdict": null
+  }
+ }
+}
