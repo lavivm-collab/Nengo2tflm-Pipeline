@@ -139,7 +139,7 @@ TfLiteStatus InvokeSoftware(TfLiteContext* context, TfLiteNode* node) {
     d->current[i] = j;
   }
   const snn::LifParams lif = {d->params.tau_rc, d->params.tau_ref, d->params.v_threshold, d->params.dt};
-  snn::LifStep(lif, d->n, d->current, d->v, d->refractory, d->spikes);
+  snn::LifStep(lif, d->n, d->current, d->v, d->refractory, d->spikes, /*core_arithmetic=*/true);
   for (int k = 0; k < d->dims; ++k) d->decoded[k] = 0.0f;
   for (int i = 0; i < d->n; ++i) {
     for (int k = 0; k < d->dims; ++k) d->decoded[k] += dec[k * d->n + i] * d->spikes[i];

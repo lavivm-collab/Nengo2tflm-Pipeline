@@ -103,8 +103,11 @@ inline bool ParseEnsembleOptions(const uint8_t* buf, size_t len, EnsembleParams*
 // `refractory_time` the persistent per-neuron state (start at zero), `spikes_out` receives
 // amplitude/dt on a spike and 0 otherwise - the units the decoders were solved against.
 inline void LifStep(const LifParams& p, int n, const float* J, float* voltage,
-                    float* refractory_time, float* spikes_out) {
+                    float* refractory_time, float* spikes_out, bool core_arithmetic = false) {
   const float spike_value = 1.0f / p.dt;
+  // Nengo divides by tau_rc; the accelerator core multiplies by a precomputed 1/tau_rc. The results can differ in the
+  // last bit, which a recurrent network amplifies into different spikes, so the software twin of the core does as the core.
+  const float inv_tau_rc = 1.0f / p.tau_rc;
   for (int i = 0; i < n; ++i) {
     float refractory = refractory_time[i] - p.dt;
     // a refractory period ending mid-step leaves the neuron only part of this step to integrate
@@ -112,7 +115,7 @@ inline void LifStep(const LifParams& p, int n, const float* J, float* voltage,
     delta_t = delta_t < 0.0f ? 0.0f : (delta_t > p.dt ? p.dt : delta_t);
 
     float v = voltage[i];
-    v -= (J[i] - v) * expm1f(-delta_t / p.tau_rc);
+    v -= (J[i] - v) * expm1f(core_arithmetic ? -delta_t * inv_tau_rc : -delta_t / p.tau_rc);
 
     const bool spiked = v > p.v_threshold;
     spikes_out[i] = spiked ? spike_value : 0.0f;

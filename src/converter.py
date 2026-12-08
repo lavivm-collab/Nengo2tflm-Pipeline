@@ -10,6 +10,8 @@ from flatbuffers import flexbuffers
 from tensorflow.lite.python import schema_py_generated as schema
 from tensorflow.lite.tools import flatbuffer_utils
 
+from layers.loop_state import LoopRead, LoopWrite
+
 # A component of the Nengo DAG we compile: either a population of neurons or an
 # input/output port. Used throughout instead of repeating the Union inline, which had
 # already drifted inconsistent (some signatures wrote it as Union[Node, Ensemble] instead).
@@ -20,17 +22,76 @@ NengoGraphObject = Union[nengo.Ensemble, nengo.Node]
 # STAGE 1: GRAPH TOPOLOGY & LOOP VALIDATION
 # =====================================================================
 
-def topological_sort_and_detect_loops(network: nengo.Network) -> List[NengoGraphObject]:
+def find_loop_connections(network: nengo.Network) -> List[nengo.Connection]:
     """
-    Performs a topological sort on Nengo network components using Kahn's Algorithm.
-    Protects the deployment target by aborting if an un-routable recurrent cycle is detected.
+    The connections to cut so that the graph of one timestep has no cycle. Only a connection with a synapse that
+    starts at an ensemble can be cut: a synapse delays by one timestep, so keeping its state in a variable
+    (layers/loop_state.py) does not change what the network computes. Nengo only accepts cycles that contain a
+    synapse. A self-recurrent connection (ensemble to itself) is the shortest such cycle and is handled the same way.
+
+    As few connections as is easy to find are cut, because a connection that stays keeps the ordinary synapse kernel
+    and can be fused: connections pointing "backwards" (towards the inputs) are tried first, and one is cut only if it
+    still closes a cycle. In  input -> A -> B -> A  that cuts B -> A alone.
+    """
+    connections = network.all_connections
+    successors: Dict[NengoGraphObject, list] = {}
+    for conn in connections:
+        successors.setdefault(conn.pre, []).append(conn)
+
+    # distance of every object from the network's sources (objects nothing feeds into)
+    fed = {conn.post for conn in connections}
+    queue = deque(obj for obj in network.all_nodes + network.all_ensembles if obj not in fed)
+    depth = {obj: 0 for obj in queue}
+    while queue:
+        node = queue.popleft()
+        for conn in successors.get(node, []):
+            if conn.post not in depth:
+                depth[conn.post] = depth[node] + 1
+                queue.append(conn.post)
+
+    cut: List[nengo.Connection] = []
+
+    def on_a_cycle(candidate) -> bool:
+        seen, stack = set(), [candidate.post]
+        while stack:
+            node = stack.pop()
+            if node == candidate.pre:
+                return True
+            if node not in seen:
+                seen.add(node)
+                stack.extend(c.post for c in successors.get(node, []) if c not in cut)
+        return False
+
+    candidates = [c for c in connections if c.synapse is not None and isinstance(c.pre, nengo.Ensemble)]
+    candidates.sort(key=lambda c: depth.get(c.post, 0) - depth.get(c.pre, 0))     # most backward first (stable)
+    for conn in candidates:
+        if on_a_cycle(conn):
+            cut.append(conn)
+    return cut
+
+
+def _check_loop_connection(conn: nengo.Connection) -> None:
+    """Refuse the loop connections this converter would silently get wrong."""
+    if not isinstance(conn.synapse, nengo.Lowpass) or conn.synapse.tau <= 0:
+        raise NotImplementedError(f"Loop connection {conn}: only a Lowpass synapse with tau > 0 is supported.")
+    if conn.pre is not conn.pre_obj or conn.post is not conn.post_obj:
+        raise NotImplementedError(f"Loop connection {conn}: slices (a[0] -> b) are not supported yet.")
+
+
+def topological_sort_and_detect_loops(network: nengo.Network, cut=()) -> List[NengoGraphObject]:
+    """
+    Performs a topological sort on Nengo network components using Kahn's Algorithm, ignoring the connections in
+    `cut` (their loops are carried over timesteps by variables). Aborts if a cycle is left over.
     """
     all_objects: List[NengoGraphObject] = network.all_ensembles + network.all_nodes
     adj: Dict[NengoGraphObject, List[nengo.Connection]] = {obj: [] for obj in all_objects}
     in_degree: Dict[NengoGraphObject, int] = {obj: 0 for obj in all_objects}
+    cut = set(cut)
 
     # Build adjacency listing and track entry degrees
     for conn in network.all_connections:
+        if conn in cut:
+            continue
         adj[conn.pre].append(conn)
         in_degree[conn.post] += 1
 
@@ -54,9 +115,10 @@ def topological_sort_and_detect_loops(network: nengo.Network) -> List[NengoGraph
     if len(execution_order) != len(all_objects):
         problematic_nodes: List[str] = [str(obj.label) for obj, deg in in_degree.items() if deg > 0]
         raise ValueError(
-            f"\n[FATAL ERROR] Recurrent Loop Detected in Nengo Network!\n"
-            f"TensorFlow Lite Micro cannot compile recurrent memory loops.\n"
-            f"The following components are locked in a cycle: {problematic_nodes}\n"
+            f"\n[FATAL ERROR] A loop that cannot be cut was found in the Nengo network.\n"
+            f"A graph can only carry a loop across timesteps, through a connection that has a synapse and starts at "
+            f"an ensemble; this cycle has none.\n"
+            f"The following components are locked in the cycle: {problematic_nodes}\n"
         )
 
     return execution_order
@@ -83,11 +145,13 @@ def build_keras_model_from_nengo(
         network: nengo.Network,
         start_nodes: Union[nengo.Node, List[nengo.Node]],
         output_nodes: Union[NengoGraphObject, List[NengoGraphObject]],
-        sorted_nodes: List[NengoGraphObject]
+        sorted_nodes: List[NengoGraphObject],
+        cut: List[nengo.Connection] = ()
 ) -> tf.keras.Model:
     """
     Parses a validated Nengo DAG and compiles it sequentially into an executable
-    TensorFlow Functional Keras Model.
+    TensorFlow Functional Keras Model. `cut` lists the loop connections (see find_loop_connections): each is read
+    from a variable where it arrives and written at the end of the graph.
     """
     start_list = start_nodes if isinstance(start_nodes, list) else [start_nodes]
     output_list = output_nodes if isinstance(output_nodes, list) else [output_nodes]
@@ -105,6 +169,15 @@ def build_keras_model_from_nengo(
 
     print(f"[Model Builder] Instantiated {len(input_tensors)} network inputs.")
 
+    # Loop memory: one variable per cut connection, read before anything uses it.
+    loops = []                                      # (connection, variable, tensor read this timestep)
+    for i, conn in enumerate(cut):
+        _check_loop_connection(conn)
+        state = tf.Variable(np.zeros((1, conn.size_out), np.float32), trainable=False, name=f"loop_state_{i}")
+        loops.append((conn, state, LoopRead(state, name=f"Loop_Read_{i}")(input_tensors[0])))
+    if loops:
+        print(f"[Model Builder] {len(loops)} loop connection(s) cut; their state is held in variables.")
+
     # 2. Route Signals Sequentially via Topologically Sorted Elements
     for obj in sorted_nodes:
         if obj in start_list:
@@ -116,6 +189,10 @@ def build_keras_model_from_nengo(
 
         branch_outputs: List[tf.Tensor] = []
         for conn in incoming_conns:
+            cut_read = [old for c, _, old in loops if c is conn]
+            if cut_read:                            # a loop connection delivers what was saved last timestep
+                branch_outputs.append(cut_read[0])
+                continue
             src_tensor = tensor_map.get(conn.pre)
             if src_tensor is None:
                 # Should be unreachable given a valid topological order - every predecessor
@@ -154,6 +231,18 @@ def build_keras_model_from_nengo(
             tensor_map[obj] = x
         else:
             tensor_map[obj] = total_input
+
+    # Close the loops: decode each cut connection from its pre ensemble's spikes and store the filtered value.
+    anchored = next((node for node in output_list if node in tensor_map), None)
+    for i, (conn, state, old) in enumerate(loops):
+        if anchored is None or conn.pre not in tensor_map:
+            raise RuntimeError(f"Loop connection {conn}: its source (or every output) is not reachable from the inputs.")
+        decoders = tf.keras.layers.Dense(conn.size_out, name=f"Loop_Decoders_{i}")
+        decoders.build((None, conn.pre.n_neurons))
+        # Nengo's solved weights already include the connection's function and transform
+        decoders.set_weights([sim.data[conn].weights.T.astype(np.float32), np.zeros(conn.size_out, np.float32)])
+        write = LoopWrite(state, float(conn.synapse.tau), float(sim.dt), name=f"Loop_Write_{i}")
+        tensor_map[anchored] = write([decoders(tensor_map[conn.pre]), old, tensor_map[anchored]])
 
     # 3. Standardize Final Output Terminals for Clean Netron Visualization Diagrams
     final_outputs = []
@@ -319,6 +408,8 @@ def fuse_lif_ensembles(tflite_model: bytes) -> bytes:
             for op in sg.operators:
                 op.inputs, op.outputs = m(op.inputs), m(op.outputs)
             for sd in (model.signatureDefs or []):
+                if model.subgraphs[sd.subgraphIndex] is not sg:      # a model with loops has an init subgraph too
+                    continue
                 for tm in list(sd.inputs or []) + list(sd.outputs or []):
                     tm.tensorIndex = remap.get(int(tm.tensorIndex), tm.tensorIndex)
     if n_fused:
@@ -326,7 +417,31 @@ def fuse_lif_ensembles(tflite_model: bytes) -> bytes:
     return bytes(flatbuffer_utils.convert_object_to_bytearray(model))
 
 
-def compile_saved_model_to_tflite(saved_model_dir: str, tflite_path: str, fuse_ensembles: bool = False) -> None:
+def _check_loop_ops(tflite_model: bytes, n_loops: int) -> None:
+    """
+    The model must save every loop value, and only after the saved value was read: refuse a flatbuffer in which the
+    TFLite converter pruned a write or moved a read behind it (either would silently change the network).
+    """
+    model = flatbuffer_utils.convert_bytearray_to_object(bytearray(tflite_model))
+    sg = model.subgraphs[0]
+
+    def code(op):
+        oc = model.operatorCodes[op.opcodeIndex]
+        return max(oc.builtinCode, oc.deprecatedBuiltinCode)
+
+    handles = {int(op.outputs[0]) for op in sg.operators if code(op) == schema.BuiltinOperator.VAR_HANDLE}
+    reads = [(i, int(op.inputs[0])) for i, op in enumerate(sg.operators) if code(op) == schema.BuiltinOperator.READ_VARIABLE]
+    writes = [(i, int(op.inputs[0])) for i, op in enumerate(sg.operators) if code(op) == schema.BuiltinOperator.ASSIGN_VARIABLE]
+    ok = len(handles) == n_loops and sorted(h for _, h in writes) == sorted(handles)
+    ok = ok and all(any(h == w and r < i for r, h in reads) for i, w in writes)
+    ok = ok and all(r < i for i, w in writes for r, h in reads if h == w)
+    if not ok:
+        raise RuntimeError("The converted model does not read and then write each of its %d loop variables once "
+                           "(handles %s, reads %s, writes %s)." % (n_loops, sorted(handles), reads, writes))
+
+
+def compile_saved_model_to_tflite(saved_model_dir: str, tflite_path: str, fuse_ensembles: bool = False,
+                                  n_loops: int = 0) -> None:
     """
     Invokes the production TFLite compilation subsystem to write out your finalized flatbuffer model binary.
     """
@@ -335,10 +450,14 @@ def compile_saved_model_to_tflite(saved_model_dir: str, tflite_path: str, fuse_e
 
     converter.allow_custom_ops = True
     converter.optimizations = []  # Maintain flat structural topologies for hardware register mapping
+    if n_loops:
+        converter.experimental_enable_resource_variables = True     # VAR_HANDLE / READ_VARIABLE / ASSIGN_VARIABLE
 
     tflite_model = _give_custom_op_outputs_a_shape(converter.convert())
     if fuse_ensembles:
         tflite_model = fuse_lif_ensembles(tflite_model)
+    if n_loops:
+        _check_loop_ops(tflite_model, n_loops)
 
     os.makedirs(os.path.dirname(tflite_path) or ".", exist_ok=True)
     with open(tflite_path, "wb") as f:
@@ -367,8 +486,9 @@ def convert_and_inject_complex_dag(
     the form the LIF accelerator core runs (see fuse_lif_ensembles); the default keeps the four separate ops.
     """
     # Step 1: Model conversion
-    sorted_nodes = topological_sort_and_detect_loops(network)
-    keras_model = build_keras_model_from_nengo(sim, network, start_nodes, output_nodes, sorted_nodes)
+    cut = find_loop_connections(network)
+    sorted_nodes = topological_sort_and_detect_loops(network, cut)
+    keras_model = build_keras_model_from_nengo(sim, network, start_nodes, output_nodes, sorted_nodes, cut)
     print("[Pipeline] Keras structural translation complete.")
 
     # Use secure sandbox memory allocation context for disk-based transformation steps
@@ -378,7 +498,7 @@ def convert_and_inject_complex_dag(
         keras_model.save(temp_dir)
 
         # Step 3: Final flatbuffer generation
-        compile_saved_model_to_tflite(temp_dir, tflite_path, fuse_ensembles)
+        compile_saved_model_to_tflite(temp_dir, tflite_path, fuse_ensembles, n_loops=len(cut))
         print(f"[Pipeline] Success! Final compiled binary delivered to -> {tflite_path}")
 
     finally:
