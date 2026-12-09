@@ -31,12 +31,14 @@ Fixed for the fused software kernel only (`firmware/snn_kernels/snn_math.h`, `li
 | ring_of_three | 0.331 / 0.320 | 0.012 / 0.013 |
 | two_loops | 0.185 / 0.191 | 0.004 / 0.003 |
 
-## Was still running at checkpoint time (00:08)
-- RTL co-simulation of the core's feedback path: 535 of 800 calls.
-  Log on the VM: `~/Desktop/LiteRT_nengo/claude/hls/feedback_csim/log_cosim_fb.txt`.
-  Its early PASS lines are from the C pass; the RTL verdict is only at the end of the log.
-- Build of the board app: `~/Desktop/LiteRT_nengo/claude/vitis_test/ws_loops` (log `vitis_test/loop_build.log`).
-- Both need the PC and VM to stay awake.
+## Finished after the checkpoint (the VM pauses when the PC sleeps; both resumed in the morning)
+- **RTL co-simulation of the core's feedback path: PASS.** All four recurrent networks (integrator, integrator with an
+  x^2 output, 2-D oscillator, 5-D ring), the first 200 steps, zero spike mismatches against Nengo, with the outputs of
+  the generated hardware (the second block of results, after "Starting C post checking").
+  Log: `~/Desktop/LiteRT_nengo/claude/hls/feedback_csim/log_cosim_fb.txt`. Not covered: the negative controls and
+  longer runs (too slow in RTL).
+- **Board app built:** `~/Desktop/LiteRT_nengo/claude/vitis_test/ws_loops/accel_loop_verify/Debug/accel_loop_verify.elf`
+  (7.5 MB, no overflow). It is built against your latest XSA (`user_design.xsa`). Not run.
 
 ## Decisions for you
 1. Pass criterion for recurrent networks. The loop host test uses a provisional one: first 200 steps spike-exact and
