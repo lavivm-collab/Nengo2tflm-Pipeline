@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "platform.h"
+#include "xil_cache.h"
 #include "xil_printf.h"
 
 #include "tensorflow/lite/micro/micro_allocator.h"
@@ -114,9 +115,8 @@ static bool Replay(const LoopCase& c, int which, float* keep) {
   return true;
 }
 
-int main() {
-  init_platform();
-  xil_printf("\n\rLoop networks on the MicroBlaze (TFLM resource variables)\n\r");
+static void RunAll(const char* caches) {
+  xil_printf("\n\r########## CACHES %s\n\r", caches);
   for (int i = 0; i < kNumLoopCases; ++i) {
     const LoopCase& c = kLoopCases[i];
     xil_printf("\n\r=== %s: %d steps, %d-D\n\r", c.name, c.steps, c.dims);
@@ -143,6 +143,19 @@ int main() {
       xil_printf("  accelerator vs software output: %s\n\r", same ? "bit-identical" : "DIFFERENT");
     }
   }
+}
+
+int main() {
+  init_platform();      // leaves the instruction and data caches ON
+  xil_printf("\n\rLoop networks on the MicroBlaze (TFLM resource variables)\n\r");
+  // The core reads the weights straight from DDR. They are constants the program never writes, so no cache line can be
+  // newer than DDR; flush anyway before the core is used.
+  Xil_DCacheFlush();
+  RunAll("ON");
+  // as firmware/accel_verify_app: the configuration the earlier board measurements were made in
+  Xil_DCacheDisable();
+  Xil_ICacheDisable();
+  RunAll("OFF");
   xil_printf("\n\rRESULT: %s (%d failed checks)\n\r", failures == 0 ? "PASS" : "FAIL", failures);
   cleanup_platform();
   return 0;

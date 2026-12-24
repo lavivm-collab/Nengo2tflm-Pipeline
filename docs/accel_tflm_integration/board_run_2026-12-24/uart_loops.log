@@ -1,0 +1,189 @@
+
+Loop networks on the MicroBlaze (TFLM resource variables)
+
+########## CACHES ON
+
+=== self_integrator: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 69032.
+0: 0.
+1: 69032.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 68109.
+0: 69032.
+1: 68109.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+=== self_oscillator: 200 steps, 2-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 94174.
+0: 68109.
+1: 94174.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 92130.
+0: 94174.
+1: 92130.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+=== two_ensembles: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 132363.
+0: 92130.
+1: 132363.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 117396.
+0: 132363.
+1: 117396.
+ fused model, accelerator core
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 70924.
+0: 117396.
+1: 70924.
+  accelerator vs software output: bit-identical
+
+=== ring_of_three: 200 steps, 2-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 194538.
+0: 70924.
+1: 194538.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 165124.
+0: 194538.
+1: 165124.
+ fused model, accelerator core
+  skipped: 2 fused ensembles, the core takes exactly one
+
+=== two_loops: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 125902.
+0: 165124.
+1: 125902.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 121508.
+0: 125902.
+1: 121508.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+########## CACHES OFF
+
+=== self_integrator: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 2079550.
+0: 121508.
+1: 2079550.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 2025738.
+0: 2079550.
+1: 2025738.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+=== self_oscillator: 200 steps, 2-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 3017653.
+0: 2025738.
+1: 3017653.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 2946629.
+0: 3017653.
+1: 2946629.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+=== two_ensembles: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 4430385.
+0: 2946629.
+1: 4430385.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 4089090.
+0: 4430385.
+1: 4089090.
+ fused model, accelerator core
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 2105166.
+0: 4089090.
+1: 2105166.
+  accelerator vs software output: bit-identical
+
+=== ring_of_three: 200 steps, 2-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 6619418.
+0: 2105166.
+1: 6619418.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 6037341.
+0: 6619418.
+1: 6037341.
+ fused model, accelerator core
+  skipped: 2 fused ensembles, the core takes exactly one
+
+=== two_loops: 200 steps, 1-D
+ unfused model
+  spike mismatches vs Nengo: 0 (first at step -1)
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 3812622.
+0: 6037341.
+1: 3812622.
+ fused model, software kernel
+  max |output - Nengo|: 0.000000
+  replay time for 200 steps (ticks of 10.24 us, the 24-bit counter wraps at 172 s):The code section was executed 1 times.
+The total execution time is 3714219.
+0: 3812622.
+1: 3714219.
+ fused model, accelerator core
+  skipped: 0 fused ensembles, the core takes exactly one
+
+RESULT: PASS (0 failed checks)
+

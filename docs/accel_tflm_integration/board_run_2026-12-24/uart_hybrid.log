@@ -1,0 +1,287 @@
+
+Hybrid networks on the MicroBlaze
+
+########## CACHES ON
+
+=== dense_relu: 120 steps, 72 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1792 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 83913.
+0: 0.
+1: 83913.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1760 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 75785.
+0: 83913.
+1: 75785.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1216 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 35757.
+0: 75785.
+1: 35757.
+  accelerator vs software output: bit-identical
+
+=== input_transform_matrix: 120 steps, 3 inputs, 2 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1632 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 46594.
+0: 35757.
+1: 46594.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1376 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 39753.
+0: 46594.
+1: 39753.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 832 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 5200.
+0: 39753.
+1: 5200.
+  accelerator vs software output: bit-identical
+
+=== conv2d_relu: 120 steps, 72 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 2336 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 194261.
+0: 5200.
+1: 194261.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 2304 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 187326.
+0: 194261.
+1: 187326.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1760 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 146193.
+0: 187326.
+1: 146193.
+  accelerator vs software output: bit-identical
+
+=== skip_connection: 120 steps, 6 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1856 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 64437.
+0: 146193.
+1: 64437.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1664 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 57940.
+0: 64437.
+1: 57940.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1120 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 17090.
+0: 57940.
+1: 17090.
+  accelerator vs software output: bit-identical
+
+=== loop_through_layer: 120 steps, 2 inputs, 2 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 3584 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 126952.
+0: 17090.
+1: 126952.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 3408 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 119047.
+0: 126952.
+1: 119047.
+ fused model, accelerator core
+  skipped: 1 fused ensembles (the core takes one, of at most 32 neurons)
+
+=== two_ensembles_with_layers: 120 steps, 8 inputs, 5 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 2704 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 107074.
+0: 119047.
+1: 107074.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 2320 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 95036.
+0: 107074.
+1: 95036.
+ fused model, accelerator core
+  skipped: 2 fused ensembles (the core takes one, of at most 32 neurons)
+
+=== cnn_classifier: 120 steps, 100 inputs, 10 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 4464 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1010253.
+0: 95036.
+1: 1010253.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 4576 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1003165.
+0: 1010253.
+1: 1003165.
+ fused model, accelerator core
+  skipped: 1 fused ensembles (the core takes one, of at most 32 neurons)
+
+########## CACHES OFF
+
+=== dense_relu: 120 steps, 72 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1792 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 2937005.
+0: 1003165.
+1: 2937005.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1760 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 2765934.
+0: 2937005.
+1: 2765934.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1216 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1283600.
+0: 2765934.
+1: 1283600.
+  accelerator vs software output: bit-identical
+
+=== input_transform_matrix: 120 steps, 3 inputs, 2 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1632 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1487699.
+0: 1283600.
+1: 1487699.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1376 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1316486.
+0: 1487699.
+1: 1316486.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 832 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 69840.
+0: 1316486.
+1: 69840.
+  accelerator vs software output: bit-identical
+
+=== conv2d_relu: 120 steps, 72 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 2336 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 5803153.
+0: 69840.
+1: 5803153.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 2304 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 5629636.
+0: 5803153.
+1: 5629636.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1760 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 4154692.
+0: 5629636.
+1: 4154692.
+  accelerator vs software output: bit-identical
+
+=== skip_connection: 120 steps, 6 inputs, 4 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 1856 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 2086992.
+0: 4154692.
+1: 2086992.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 1664 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 1917074.
+0: 2086992.
+1: 1917074.
+ fused model, accelerator core
+  max |output - NengoDL|: 0 e-6
+  arena 1120 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 430383.
+0: 1917074.
+1: 430383.
+  accelerator vs software output: bit-identical
+
+=== loop_through_layer: 120 steps, 2 inputs, 2 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 3584 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 4054257.
+0: 430383.
+1: 4054257.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 3408 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 3778968.
+0: 4054257.
+1: 3778968.
+ fused model, accelerator core
+  skipped: 1 fused ensembles (the core takes one, of at most 32 neurons)
+
+=== two_ensembles_with_layers: 120 steps, 8 inputs, 5 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 2704 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 3489613.
+0: 3778968.
+1: 3489613.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 2320 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 3167522.
+0: 3489613.
+1: 3167522.
+ fused model, accelerator core
+  skipped: 2 fused ensembles (the core takes one, of at most 32 neurons)
+
+=== cnn_classifier: 120 steps, 100 inputs, 10 outputs
+ unfused model
+  spike mismatches vs NengoDL: 0
+  max |output - NengoDL|: 0 e-6
+  arena 4464 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 10424181.
+0: 3167522.
+1: 10424181.
+ fused model, software kernel
+  max |output - NengoDL|: 0 e-6
+  arena 4576 B; replay time for 120 steps (ticks of 10.24 us):The code section was executed 1 times.
+The total execution time is 10169772.
+0: 10424181.
+1: 10169772.
+ fused model, accelerator core
+  skipped: 1 fused ensembles (the core takes one, of at most 32 neurons)
+
+RESULT: PASS (0 failed checks)
+
