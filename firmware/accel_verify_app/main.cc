@@ -133,8 +133,16 @@ static bool RunBackend(const DeviceCase& c, bool hardware, uint32_t* bits) {
 int main(int argc, char** argv) {
   init_platform();
   print("\n\n\n\nLIFEnsembleAccel on the board: software vs accelerator core vs Nengo\n\r");
+#ifdef SNN_CACHES_ON
+  // Timing with the instruction and data caches on (init_platform enables them). The core reads the weights straight
+  // from DDR: they are constants the program never writes, so no cache line is newer than DDR; flush anyway.
+  Xil_DCacheFlush();
+  print("caches: ON\n\r");
+#else
   Xil_DCacheDisable();   // the core reads the weights straight from DDR: no cache may hold newer data than DDR
   Xil_ICacheDisable();
+  print("caches: OFF\n\r");
+#endif
 
   // sanity: the core is where the design says it is and idle
   xil_printf("AP_CTRL of the core: 0x%x (bit 2 = idle)\n\r", (unsigned)SnnBusRead(ACCEL_ADDR_AP_CTRL));
