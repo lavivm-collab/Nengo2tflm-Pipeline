@@ -32,8 +32,14 @@ class HardwareConnection(nengo.Connection):
         nengo_weights = sim.data[self].weights
         if nengo_weights is None:
             W = np.eye(self.post.size_in, self.pre.size_out, dtype=np.float32)
+        elif isinstance(self.pre, nengo.Ensemble):
+            W = nengo_weights.T                              # solved decoders, (size_out, n_neurons)
         else:
-            W = nengo_weights.T
+            # from a node the "weights" are the transform as written: a scalar, a diagonal or a (post, pre) matrix
+            M = np.asarray(nengo_weights, np.float32)
+            if M.ndim < 2:
+                M = np.eye(self.post.size_in, self.pre.size_out, dtype=np.float32) * M
+            W = M.T
 
         B = np.zeros(self.post.size_in, dtype=np.float32)
 

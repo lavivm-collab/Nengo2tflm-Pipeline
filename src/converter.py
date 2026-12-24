@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import shutil
 from collections import deque
@@ -21,6 +22,89 @@ NengoGraphObject = Union[nengo.Ensemble, nengo.Node]
 # =====================================================================
 # STAGE 1: GRAPH TOPOLOGY & LOOP VALIDATION
 # =====================================================================
+
+def is_tensor_node(obj) -> bool:
+    """A NengoDL TensorNode (an ordinary TensorFlow layer inside a Nengo network). NengoDL is not imported here."""
+    return any(c.__name__ == "TensorNode" and c.__module__.startswith("nengo_dl") for c in type(obj).__mro__)
+
+
+def _is_identity(transform) -> bool:
+    if transform is None or type(transform).__name__ == "NoTransform":
+        return True
+    init = getattr(transform, "init", None)
+    if isinstance(init, nengo.dists.Distribution) or init is None:
+        return False
+    init = np.asarray(init)
+    return bool(np.all(init == 1)) if init.ndim < 2 else (init.shape[0] == init.shape[1] and np.array_equal(init, np.eye(len(init))))
+
+
+def validate_network(network: nengo.Network, start_nodes) -> None:
+    """
+    Refuse everything the converter cannot translate. Without this, whatever it does not know is passed straight
+    through: the model converts without an error and computes something else than the Nengo network.
+    All problems are reported together.
+    """
+    starts = start_nodes if isinstance(start_nodes, list) else [start_nodes]
+    problems: List[str] = []
+    fed = {conn.post_obj for conn in network.all_connections}
+    feeding = {conn.pre_obj for conn in network.all_connections}
+
+    def describe(obj) -> str:
+        return getattr(obj, "label", None) or type(obj).__name__
+
+    for conn in network.all_connections:
+        what = f"connection {describe(conn.pre_obj)} -> {describe(conn.post_obj)}"
+        if isinstance(conn.pre_obj, nengo.ensemble.Neurons) or isinstance(conn.post_obj, nengo.ensemble.Neurons):
+            problems.append(f"{what}: connections to or from .neurons are not supported")
+            continue
+        if conn.pre is not conn.pre_obj or conn.post is not conn.post_obj:
+            problems.append(f"{what}: slices (a[0] -> b) are not supported")
+        if conn.learning_rule_type:
+            problems.append(f"{what}: learning rules are not supported")
+        if conn.synapse is not None and not (isinstance(conn.synapse, nengo.Lowpass) and conn.synapse.tau > 0):
+            problems.append(f"{what}: only a Lowpass synapse with tau > 0 (or synapse=None) is supported, not {conn.synapse}")
+        if hasattr(conn, "to_keras"):
+            if not isinstance(conn.pre_obj, nengo.Ensemble) and conn.function is not None:
+                problems.append(f"{what}: a function on a connection that starts at a node is not supported")
+        else:
+            if isinstance(conn.pre_obj, nengo.Ensemble):
+                problems.append(f"{what}: a connection that starts at an ensemble must be a HardwareConnection "
+                                f"(a plain Connection would pass the spikes through without decoding them)")
+            if conn.synapse is not None:
+                problems.append(f"{what}: a plain Connection's synapse is not converted (Nengo adds one by default); "
+                                f"use HardwareConnection, or synapse=None")
+            if not _is_identity(conn.transform):
+                problems.append(f"{what}: a plain Connection's transform is not converted; use HardwareConnection")
+            if conn.function is not None:
+                problems.append(f"{what}: a plain Connection's function is not converted; use HardwareConnection")
+
+    for node in network.all_nodes:
+        name = f"node {node.label or type(node).__name__}"
+        if node in starts:
+            if node in fed:
+                problems.append(f"{name}: a start node cannot also receive a connection")
+        elif is_tensor_node(node):
+            if node.pass_time or not isinstance(node.tensor_func, tf.keras.layers.Layer):
+                problems.append(f"{name}: only a TensorNode holding a Keras layer (without pass_time) is supported")
+        elif node.size_in > 0 and node.output is not None:
+            problems.append(f"{name}: computes something with a Python function, which cannot be translated")
+        elif node.size_in == 0 and node in feeding:
+            problems.append(f"{name}: produces its own values; list it in start_nodes")
+
+    for ens in network.all_ensembles:
+        name = f"ensemble {ens.label or ens.n_neurons}"
+        if not hasattr(ens, "to_keras"):
+            problems.append(f"{name}: must be a HardwareLIFEnsemble")
+        elif type(ens.neuron_type) is not nengo.LIF:
+            problems.append(f"{name}: only nengo.LIF neurons are supported, not {type(ens.neuron_type).__name__}")
+        elif ens.neuron_type.amplitude != 1 or ens.neuron_type.min_voltage != 0:
+            problems.append(f"{name}: a LIF amplitude other than 1 or min_voltage other than 0 is not converted")
+        if ens.noise is not None:
+            problems.append(f"{name}: noise is not converted")
+
+    if problems:
+        raise NotImplementedError("The converter cannot translate this network:\n  - " + "\n  - ".join(problems))
+
 
 def find_loop_connections(network: nengo.Network) -> List[nengo.Connection]:
     """
@@ -140,6 +224,28 @@ def _single_or_list(items: List[_T]) -> Union[_T, List[_T]]:
     return items[0] if len(items) == 1 else items
 
 
+def _layer_name(label) -> str:
+    """A Nengo label as a Keras layer name (which may not contain spaces, <>, parentheses ...)."""
+    return re.sub(r"[^A-Za-z0-9_.\-]", "_", str(label))
+
+
+def _apply_tensor_node(node, x, index: int):
+    """
+    Insert the Keras layer of a NengoDL TensorNode. Nengo signals are flat vectors, so a layer that wants an image
+    gets it reshaped to the node's shape_in and its result flattened again. The layer object is reused, so it keeps
+    whatever weights NengoDL gave it (including trained ones).
+    """
+    shape_in = tuple(node.shape_in)
+    if len(shape_in) > 1:
+        x = tf.keras.layers.Reshape(shape_in, name=f"TensorNode_{index}_shape_in")(x)
+    x = node.tensor_func(x)
+    if len(x.shape) > 2:
+        x = tf.keras.layers.Reshape((node.size_out,), name=f"TensorNode_{index}_flatten")(x)
+    if x.shape[-1] != node.size_out:
+        raise ValueError(f"TensorNode {node.label}: its layer gives {x.shape[-1]} values, Nengo expects {node.size_out}")
+    return x
+
+
 def build_keras_model_from_nengo(
         sim: nengo.Simulator,
         network: nengo.Network,
@@ -160,10 +266,12 @@ def build_keras_model_from_nengo(
     input_tensors: List[tf.Tensor] = []
 
     # 1. Instantiate Network Entry Ports
+    # TF layers (TensorNodes) get a fixed batch of 1, so that reshapes do not turn into SHAPE/PACK operators
+    batch = 1 if any(is_tensor_node(n) for n in network.all_nodes) else None
     for node in start_list:
         shape = (int(node.size_out),) if hasattr(node, 'size_out') else (1,)
-        clean_name = (node.label or f"Input_{id(node)}").replace(" ", "_")
-        inp = tf.keras.Input(shape=shape, name=f"Input_{clean_name}")
+        clean_name = _layer_name(node.label or f"Input_{id(node)}")
+        inp = tf.keras.Input(shape=shape, batch_size=batch, name=f"Input_{clean_name}")
         input_tensors.append(inp)
         tensor_map[node] = inp
 
@@ -218,13 +326,16 @@ def build_keras_model_from_nengo(
 
         # Manage structural path convergence (ResNet-style parallel tracking sum)
         if len(branch_outputs) > 1:
-            total_input = tf.keras.layers.Add(name=f"ResNet_Sum_{str(obj.label).replace(' ', '_')}")(branch_outputs)
+            total_input = tf.keras.layers.Add(name=f"ResNet_Sum_{_layer_name(obj.label)}_{len(tensor_map)}"
+                                              if obj.label is None else f"ResNet_Sum_{_layer_name(obj.label)}")(branch_outputs)
         else:
             total_input = branch_outputs[0]
 
         # Execute structural translation logic on destination objects.
         # to_keras() returns layers that are already built and weighted.
-        if hasattr(obj, 'to_keras'):
+        if is_tensor_node(obj):
+            tensor_map[obj] = _apply_tensor_node(obj, total_input, len(tensor_map))
+        elif hasattr(obj, 'to_keras'):
             x = total_input
             for layer in obj.to_keras(sim):
                 x = layer(x)
@@ -248,7 +359,7 @@ def build_keras_model_from_nengo(
     final_outputs = []
     for node in output_list:
         if node in tensor_map:
-            clean_name = (node.label or f"Output_{id(node)}").replace(" ", "_")
+            clean_name = _layer_name(node.label or f"Output_{id(node)}")
             # Clear ambiguous trailing names by nesting the final tensor in an identity mapping
             renamed_terminal = tf.keras.layers.Activation('linear', name=clean_name)(tensor_map[node])
             final_outputs.append(renamed_terminal)
@@ -486,6 +597,7 @@ def convert_and_inject_complex_dag(
     the form the LIF accelerator core runs (see fuse_lif_ensembles); the default keeps the four separate ops.
     """
     # Step 1: Model conversion
+    validate_network(network, start_nodes)
     cut = find_loop_connections(network)
     sorted_nodes = topological_sort_and_detect_loops(network, cut)
     keras_model = build_keras_model_from_nengo(sim, network, start_nodes, output_nodes, sorted_nodes, cut)

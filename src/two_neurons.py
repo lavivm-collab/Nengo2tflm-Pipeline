@@ -22,7 +22,7 @@ with model:
     )
 
     sin = nengo.Node(lambda t: np.sin(8 * t), label="Input_Node")
-    nengo.Connection(sin, neurons, synapse=0.01)
+    HardwareConnection(sin, neurons, synapse=0.01)   # a plain Connection's synapse would not be converted
 
     # 2. Added explicit output path so Nengo solves the decoders
     out = nengo.Node(size_in=1, label="Output_Node")

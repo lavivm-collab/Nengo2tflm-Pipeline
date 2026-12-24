@@ -23,7 +23,7 @@ with model:
 
     # Input node must now output 2 values to match neurons.size_in == 2.
     sin = nengo.Node(lambda t: [np.sin(8 * t), np.cos(8 * t)], label="Input_Node")
-    nengo.Connection(sin, neurons, synapse=0.01)
+    HardwareConnection(sin, neurons, synapse=0.01)   # a plain Connection's synapse would not be converted
 
     # Output node must now accept 2 values to match neurons.size_out == 2.
     out = nengo.Node(size_in=2, label="Output_Node")
