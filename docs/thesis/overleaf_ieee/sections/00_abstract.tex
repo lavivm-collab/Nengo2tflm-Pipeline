@@ -1,9 +1,9 @@
 \begin{abstract}
 Spiking neural networks (SNNs) promise energy-efficient, event-driven computation, and the Nengo framework makes them easy to build, but running a Nengo model on a small FPGA system still takes manual, per-network hardware work.
-This paper presents an automated and verified path from a Nengo ensemble to a soft-core FPGA system.
-A converter turns the ensemble into a standard TensorFlow Lite model, a fusion pass reduces it to a single operator, and a kernel for TensorFlow Lite for Microcontrollers runs that operator either in software or on a spiking-neuron accelerator attached to a soft processor.
+This paper presents an automated and verified path from a Nengo network to a soft-core FPGA system.
+A converter turns the network into a standard TensorFlow Lite model, including recurrent connections and ordinary neural-network layers, a fusion pass reduces a qualifying ensemble to a single operator, and a kernel for TensorFlow Lite for Microcontrollers runs that operator either in software or on a spiking-neuron accelerator attached to a soft processor.
 Every stage is compared against the output of Nengo itself, from a software mirror through hardware simulation to the real board, and the hardware-simulation stage exposed a defect that software simulation cannot show.
-On the board, the accelerator reproduces the output of Nengo to within rounding error and is clearly faster than the unoptimized software kernel on the same processor, although the processor's work around the accelerator dominates the time per step.
+On the board, the accelerator reproduces the output of Nengo to within rounding error and is clearly faster than an optimized software kernel on the same processor, although the processor's work around the accelerator dominates the time per step.
 \TBD{one sentence with the main energy result and the final headline contribution, after the energy measurements and the supervisor's decision}
 \end{abstract}
 

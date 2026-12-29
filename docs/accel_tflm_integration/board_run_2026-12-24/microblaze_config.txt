@@ -1,0 +1,12 @@
+MicroBlaze parameters read from design_1.hwh inside user_design.xsa (the bitstream the board runs used), 2026-12-24:
+C_FREQ = 100000000
+C_USE_FPU = 0
+C_USE_HW_MUL = 1
+C_USE_BARREL = 1
+C_USE_DIV = 1
+C_AREA_OPTIMIZED = 0
+C_USE_ICACHE = 1
+C_CACHE_BYTE_SIZE = 16384
+C_USE_DCACHE = 1
+C_DCACHE_BYTE_SIZE = 16384
+C_DCACHE_USE_WRITEBACK = 1

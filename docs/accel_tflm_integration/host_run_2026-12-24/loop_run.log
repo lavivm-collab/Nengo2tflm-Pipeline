@@ -1,0 +1,44 @@
+LIFEnsembleAccel: the accelerator is shared by every call; only one accelerated ensemble per model is supported
+Node LIFEnsembleAccel (number 5) failed to invoke with status 1
+
+=== self_integrator: 1 variable(s), 1500 steps, arena 3024 B
+  a. vs Nengo: 2 of 5788 spikes differ (first at step 1278), worst output error 0.0403
+  b. fresh interpreter gives identical bits: yes
+  c. loop weights zeroed: 7536 spikes differ, worst output error 1.17 -> detected
+  d. fused model, software kernel: worst output error 0.0403 -> ok
+  e. accelerator: nothing to accelerate (no ensemble in this model qualifies for fusion)
+  self_integrator: PASS (first 200 steps spike-exact: yes, output within 0.1: yes)
+
+=== self_oscillator: 1 variable(s), 1500 steps, arena 3152 B
+  a. vs Nengo: 0 of 4026 spikes differ (first at step -1), worst output error 3.58e-07
+  b. fresh interpreter gives identical bits: yes
+  c. loop weights zeroed: 5573 spikes differ, worst output error 0.947 -> detected
+  d. fused model, software kernel: worst output error 3.58e-07 -> ok
+  e. accelerator: nothing to accelerate (no ensemble in this model qualifies for fusion)
+  self_oscillator: PASS (first 200 steps spike-exact: yes, output within 0.1: yes)
+
+=== two_ensembles: 1 variable(s), 1500 steps, arena 4160 B
+  a. vs Nengo: 140 of 10041 spikes differ (first at step 459), worst output error 0.0326
+  b. fresh interpreter gives identical bits: yes
+  c. loop weights zeroed: 14949 spikes differ, worst output error 0.877 -> detected
+  d. fused model, software kernel: worst output error 0.0326 -> ok
+  e. one ensemble on the (simulated) core, 1500 starts: output bit-identical to the software kernel's
+  two_ensembles: PASS (first 200 steps spike-exact: yes, output within 0.1: yes)
+
+=== ring_of_three: 1 variable(s), 1000 steps, arena 5072 B
+  a. vs Nengo: 0 of 5303 spikes differ (first at step -1), worst output error 1.19e-07
+  b. fresh interpreter gives identical bits: yes
+  c. loop weights zeroed: 8767 spikes differ, worst output error 0.509 -> detected
+  d. fused model, software kernel: worst output error 1.19e-07 -> ok
+  e. accelerator: the model was refused (more than one fused ensemble, or a size the core lacks)
+  ring_of_three: PASS (first 200 steps spike-exact: yes, output within 0.1: yes)
+
+=== two_loops: 2 variable(s), 1500 steps, arena 5056 B
+  a. vs Nengo: 10 of 7529 spikes differ (first at step 969), worst output error 0.0317
+  b. fresh interpreter gives identical bits: yes
+  c. loop weights zeroed: 12233 spikes differ, worst output error 0.871 -> detected
+  d. fused model, software kernel: worst output error 0.0317 -> ok
+  e. accelerator: nothing to accelerate (no ensemble in this model qualifies for fusion)
+  two_loops: PASS (first 200 steps spike-exact: yes, output within 0.1: yes)
+
+LOOP HOST TEST: PASS (0 failed networks)

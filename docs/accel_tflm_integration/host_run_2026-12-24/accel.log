@@ -1,0 +1,24 @@
+built /xilinx/claude_work/host_tests/accel/accel_host_test
+LIFEnsembleAccel: 50 neurons x 2 dims exceeds the core's capacity (32 x 128)
+Node LIFEnsembleAccel (number 0f) failed to prepare with status 1
+LIFEnsembleAccel kernel on the host (real TFLM interpreter; hardware backend on a model of the core)
+
+=== fused_two_neurons: 2 neurons, 1-D, 1000 steps ===
+  max |software - Nengo| = 2.384e-07
+  max |hardware - Nengo| = 2.384e-07
+  max |hardware - software| = 0.000e+00   (tolerance 1.0e-03)
+  unfused (4 stock ops) vs Nengo = 3.576e-07, fused software vs unfused = 2.980e-07
+
+=== fused_ens50_2d: 50 neurons, 2-D, 800 steps ===
+  larger than the core (32 x 128): the hardware backend must refuse it
+  AllocateTensors failed for fused_ens50_2d
+  max |software - Nengo| = 1.788e-07   (tolerance 1.0e-03)
+
+=== fused_ens32_4d: 32 neurons, 4-D, 600 steps ===
+  max |software - Nengo| = 1.192e-07
+  max |hardware - Nengo| = 1.192e-07
+  max |hardware - software| = 0.000e+00   (tolerance 1.0e-03)
+
+negative control (core adds 5e-3): max |hardware - Nengo| = 5.000e-03 -> caught
+
+RESULT: PASS (0 failed checks)

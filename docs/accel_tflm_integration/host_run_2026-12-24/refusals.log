@@ -1,0 +1,22 @@
+function node                        refused   - node F: computes something with a Python function, which cannot be translated
+constant node not listed as input    refused   - node C: produces its own values; list it in start_nodes
+plain connection, default synapse    refused   - connection In -> P: a plain Connection's synapse is not converted (Nengo adds one by default); use HardwareC
+plain connection with a transform    refused   - connection In -> E: a plain Connection's transform is not converted; use HardwareConnection
+plain connection with a function     refused   - connection In -> P: a plain Connection's function is not converted; use HardwareConnection
+plain connection from an ensemble    refused   - connection E -> P: a connection that starts at an ensemble must be a HardwareConnection (a plain Connection 
+slice                                refused   - connection In -> P: slices (a[0] -> b) are not supported
+to neurons                           refused   - connection In -> Neurons: connections to or from .neurons are not supported
+Alpha synapse                        refused   - connection E -> P: only a Lowpass synapse with tau > 0 (or synapse=None) is supported, not Alpha(tau=0.01)
+learning rule                        refused   - connection E -> E2: learning rules are not supported
+plain nengo.Ensemble                 refused   - ensemble E2: must be a HardwareLIFEnsemble
+rectified-linear neurons             refused   - ensemble E2: only nengo.LIF neurons are supported, not RectifiedLinear
+adaptive LIF neurons                 refused   - ensemble E2: only nengo.LIF neurons are supported, not AdaptiveLIF
+LIF with amplitude 0.5               refused   - ensemble E2: a LIF amplitude other than 1 or min_voltage other than 0 is not converted
+ensemble noise                       refused   - ensemble E2: noise is not converted
+TensorNode with a Python function    refused   - node TensorNode: only a TensorNode holding a Keras layer (without pass_time) is supported
+TensorNode with pass_time            refused   - node TensorNode: only a TensorNode holding a Keras layer (without pass_time) is supported
+NengoDL neuron layer                 refused   - connection In -> Neurons: connections to or from .neurons are not supported
+plain supported network              accepted
+with a Keras TensorNode              accepted
+
+REFUSALS: PASS (0 problems, 18 cases)

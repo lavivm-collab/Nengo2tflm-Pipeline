@@ -1,0 +1,49 @@
+resolver: 29 built-in operators
+DID NOT COMPILE: lstm_eval.cc
+built /xilinx/claude_work/host_tests/hybrid/hybrid_host_test
+network                     spikes mismatches  out error  fused error  arena B  verdict
+dense_relu                     430          0   2.38e-07     2.38e-07     2384  PASS
+dense_sigmoid                  531          0   2.38e-07     2.98e-07     2480  PASS
+dense_softmax                  354          0   8.94e-08     1.34e-07     2560  PASS
+dense_elu                      410          0   1.79e-07     2.38e-07     2720  PASS
+dense_swish                    395          0   1.19e-07     1.49e-07     2624  PASS
+dense_no_bias                  466          0   2.38e-07     2.38e-07     2384  PASS
+relu6                          436          0   1.19e-07     2.98e-07     2576  PASS
+leaky_relu                     375          0   1.19e-07     1.79e-07     2592  PASS
+prelu                          406          0   1.19e-07     2.98e-07     2624  PASS
+softmax_layer                  345          0   5.96e-08     6.71e-08     2656  PASS
+dropout                        448          0   1.19e-07     2.98e-07     2208  PASS
+layer_norm                     518          0   3.58e-07     2.38e-07     4224  PASS
+batch_norm                     419          0   2.38e-07     2.98e-07     3120  PASS
+conv2d_relu                    408          0   1.79e-07     1.79e-07     3040  PASS
+conv2d_same_stride2            415          0   2.38e-07     2.98e-07     3040  PASS
+conv2d_dilated                 517          0   2.38e-07     2.38e-07     3040  PASS
+conv2d_sigmoid                 360          0   1.19e-07     1.79e-07     3136  PASS
+conv2d_transpose               360          0   1.19e-07     1.79e-07     4784  PASS
+depthwise_conv2d               333          0   1.19e-07     1.19e-07     3040  PASS
+separable_conv2d               516          0   2.98e-07     2.98e-07     3296  PASS
+conv1d                         445          0   2.38e-07     2.38e-07     3040  PASS
+max_pool_2d                    416          0   1.79e-07     2.38e-07     2944  PASS
+avg_pool_2d                    383          0   1.19e-07     1.34e-07     2944  PASS
+max_pool_1d                    433          0   1.79e-07     1.79e-07     2944  PASS
+global_avg_pool                324          0   7.45e-08     1.19e-07     2784  PASS
+global_max_pool                336          0   1.79e-07     1.79e-07     2800  PASS
+zero_padding                   388          0   2.38e-07     2.09e-07     3392  PASS
+cropping                       410          0   2.38e-07     3.58e-07     3040  PASS
+upsampling                     460          0   2.38e-07     2.98e-07     4624  PASS
+reshape                        421          0   1.79e-07     1.79e-07     2208  PASS
+permute                        470          0   1.79e-07     2.38e-07     2896  PASS
+cnn_classifier                 684          0   4.47e-08     3.73e-08     5344  PASS
+two_ensembles_with_layers      857          0   5.96e-08     8.94e-08     3584  PASS
+skip_connection                541          0   2.38e-07     2.38e-07     2480  PASS
+loop_through_layer            1032          0   4.47e-08     4.47e-08     4688  PASS
+image_pipeline                 800          0   5.96e-08     5.96e-08     5200  PASS
+large_ensemble                3615          0   3.58e-07     3.58e-07     5024  PASS
+input_synapse                  383          0   1.19e-07     1.79e-07     2192  PASS
+input_transform_scalar         357          0   8.94e-08     1.79e-07     2064  PASS
+input_transform_vector         370          0   1.49e-07     1.79e-07     2192  PASS
+input_transform_matrix         359          0   2.38e-07     1.19e-07     2192  PASS
+output_transform_matrix        414          0   2.38e-07     2.38e-07     1904  PASS
+trained_cnn_classifier         617          0   2.98e-08     2.98e-08     5392  PASS
+
+HYBRID HOST TEST: 43 of 43 networks pass

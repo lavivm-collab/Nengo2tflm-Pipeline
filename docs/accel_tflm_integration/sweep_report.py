@@ -9,6 +9,10 @@ Per case it reports: software and hardware (accelerator core) output error again
 every step and output dimension), hardware against software, the number of values over the tolerance, how much signal there
 was (Nengo spikes, largest |output|), and the replay time of both backends from the board's hardware timer (ticks of 10.24 us,
 24-bit counter, wraps at 16,777,216 ticks = 172 s; a case near that is flagged).
+
+A build with -DSNN_CORE_TIMING also prints, after each hardware run, the time of the separate pieces of one hardware step
+(core start to done, writing the input, reading the output, start to done with the weights reloaded). They are reported in
+a second table.
 """
 import argparse
 import json
@@ -31,22 +35,30 @@ WRAP_TICKS = 2 ** 24
 
 
 def parse_timing(path):
-    """{case: {'sw': ticks, 'hw': ticks}} from the 'The total execution time is N' lines."""
-    out, case, backend = {}, None, None
+    """{case: {'sw': ticks, 'hw': ticks, 'core': {piece: seconds per call}}} from the 'The total execution time is N' lines."""
+    out, case, backend, piece = {}, None, None, None
     with open(path, errors="replace") as f:
         for line in f:
             line = line.strip("\r\n \x00")
             m = re.match(r"^=== (\S+): (\d+) neurons", line)
             if m:
-                case, backend = m.group(1), None
+                case, backend, piece = m.group(1), None, None
                 out.setdefault(case, {})
                 continue
             if line.startswith("--- software"):
                 backend = "sw"
             elif line.startswith("--- hardware"):
                 backend = "hw"
+            elif line.startswith("--- core timing"):
+                backend = "core"
+            m = re.match(r"^TIMING (\S+) (\d+)$", line)
+            if m:
+                piece = (m.group(1), int(m.group(2)))
             m = re.match(r"^The total execution time is (\d+)", line)
-            if m and case and backend:
+            if m and case and backend == "core" and piece:
+                out[case].setdefault("core", {})[piece[0]] = int(m.group(1)) * TICK / piece[1]
+                piece = None
+            elif m and case and backend in ("sw", "hw"):
                 out[case][backend] = int(m.group(1))
     return out
 
@@ -94,6 +106,14 @@ def check(dumps, timing, cases, capacity=(32, 128)):
                     row["problems"].append("%s timer close to its wrap, time unreliable" % tag)
         if "sw_ms" in row and "hw_ms" in row:
             row["speedup"] = row["sw_ms"] / row["hw_ms"]
+        core = t.get("core")
+        if core and "hw_ms" in row:
+            missing = {"start_done", "reload_start_done", "write_x", "read_y"} - set(core)
+            if missing:
+                row["problems"].append("core timing incomplete: %s" % ", ".join(sorted(missing)))
+            else:
+                row["core_us"] = {k: v * 1e6 for k, v in core.items()}
+                row["rest_us"] = row["hw_ms"] * 1e3 - sum(row["core_us"][k] for k in ("start_done", "write_x", "read_y"))
         row["ok"] = not row["problems"]
         ok &= row["ok"]
         rows.append(row)
@@ -111,7 +131,17 @@ def markdown(rows, ok, log_name):
         out.append("| %s | %d x %d | %d | %s | %.2f | %s | %s | %s | %s | %s | %s | **%s** |" % (
             r["name"], r["n"], r["d"], r["steps"], r["spikes"], r["signal"], fmt(r.get("sw_err"), "%.1e"),
             fmt(r.get("hw_err"), "%.1e"), ("identical" if r.get("hw_sw_identical") else fmt(r.get("hw_vs_sw"), "%.1e")) if "hw_vs_sw" in r else "-",
-            fmt(r.get("sw_ms"), "%.1f"), fmt(r.get("hw_ms"), "%.2f"), fmt(r.get("speedup"), "%.0fx"), "PASS" if r["ok"] else "FAIL: " + "; ".join(r["problems"])))
+            fmt(r.get("sw_ms"), "%.2f"), fmt(r.get("hw_ms"), "%.3f"), fmt(r.get("speedup"), "%.0fx"), "PASS" if r["ok"] else "FAIL: " + "; ".join(r["problems"])))
+    timed = [r for r in rows if "core_us" in r]
+    if timed:
+        out += ["", "## Where one hardware step goes (microseconds)", "",
+                "| case | neurons x dims | whole step | core start to done | write input | read output | rest (TFLM + kernel) | start to done with weight reload |",
+                "|---|---|---|---|---|---|---|---|"]
+        for r in timed:
+            c = r["core_us"]
+            out.append("| %s | %d x %d | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f |" % (
+                r["name"], r["n"], r["d"], r["hw_ms"] * 1e3, c["start_done"], c["write_x"], c["read_y"], r["rest_us"],
+                c["reload_start_done"]))
     return "# Size sweep on the board (from %s)\n\n%s\n\nOVERALL: %s\n" % (log_name, "\n".join(out), "PASS" if ok else "FAIL")
 
 
@@ -132,6 +162,11 @@ def fake_log(cases, corrupt=False):
                 lines.append("S %d %s %s" % (s, " ".join("%x" % v for v in base.float32_to_bits(c["x"][s].astype(np.float32))),
                                               " ".join("%x" % v for v in base.float32_to_bits(out[s]))))
             lines.append("DUMP_END %s/%s" % (c["name"], tag))
+            if tag == "hw":   # a core-timing block, which must not overwrite the replay time above
+                lines.append("--- core timing ---")
+                for piece, reps in (("start_done", 1000), ("reload_start_done", 100), ("write_x", 1000), ("read_y", 1000)):
+                    lines.append("TIMING %s %d" % (piece, reps))
+                    lines.append("The total execution time is %d" % reps)
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -149,6 +184,9 @@ def main():
             path = os.path.join(tempfile.mkdtemp(), "fake.txt")
             open(path, "w").write(fake_log(cases, corrupt))
             rows, ok = check(base.parse_uart_log(path), parse_timing(path), cases)
+            hw_rows = [r for r in rows if "hw_ms" in r]
+            assert hw_rows and all(abs(r["hw_ms"] - 1000 * TICK * 1e3) < 1e-9 and abs(r["core_us"]["write_x"] - TICK * 1e6) < 1e-9
+                                   for r in hw_rows), "timing lines were read wrongly"
             print("selftest,", "corrupted" if corrupt else "perfect", "log ->", "PASS" if ok else "FAIL")
             res.append(ok)
         good = res == [True, False]

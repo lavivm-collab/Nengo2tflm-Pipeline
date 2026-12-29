@@ -96,8 +96,8 @@ static bool RunBackend(const DeviceCase& c, bool hardware, uint32_t* bits) {
     return false;
   }
 
-  float max_err = 0.0f;
-  int bad = 0, first_bad = -1;
+  // Only the replay is timed: feed the input, Invoke, keep the output. The comparison with Nengo comes after the timer
+  // stops, because its soft-float arithmetic is the test's work, not the kernel's.
   timer_rst();
   timer_start(NET);
   for (int step = 0; step < c.steps; ++step) {
@@ -106,11 +106,17 @@ static bool RunBackend(const DeviceCase& c, bool hardware, uint32_t* bits) {
       print("Invoke() failed\n\r");
       return false;
     }
+    for (int d = 0; d < c.out_dims; ++d) bits[step * c.out_dims + d] = FloatBits(output->data.f[d]);
+  }
+  timer_stop(NET);
+
+  float max_err = 0.0f;
+  int bad = 0, first_bad = -1;
+  for (int step = 0; step < c.steps; ++step) {
     for (int d = 0; d < c.out_dims; ++d) {
-      const float got = output->data.f[d];
-      const float want = c.expected[step * c.out_dims + d];
-      bits[step * c.out_dims + d] = FloatBits(got);
-      const float err = fabsf(got - want);
+      float got;
+      memcpy(&got, &bits[step * c.out_dims + d], sizeof(got));
+      const float err = fabsf(got - c.expected[step * c.out_dims + d]);
       if (!(err <= c.tolerance)) {   // written so that a NaN output counts as bad
         ++bad;
         if (first_bad < 0) first_bad = step;
@@ -118,7 +124,6 @@ static bool RunBackend(const DeviceCase& c, bool hardware, uint32_t* bits) {
       if (err > max_err || err != err) max_err = err;
     }
   }
-  timer_stop(NET);
 
   xil_printf("values compared:  %d (%d steps x %d outputs)\n\r", c.steps * c.out_dims, c.steps, c.out_dims);
   print_float("max |device - nengo| = ", max_err);
@@ -129,6 +134,68 @@ static bool RunBackend(const DeviceCase& c, bool hardware, uint32_t* bits) {
   print(bad == 0 ? "backend result: PASS\n\r" : "backend result: FAIL\n\r");
   return bad == 0;
 }
+
+#ifdef SNN_CORE_TIMING
+// Where the time of one hardware step goes. Called right after the hardware backend of a case, while the core still holds
+// that ensemble. Each piece of the kernel's Invoke() is repeated on its own, with the same register accesses, and the
+// whole run of repetitions is timed (one timer tick is 10.24 us, too coarse for a single call).
+static void BeginPiece(const char* name, int reps) {
+  xil_printf("TIMING %s %d\n\r", name, reps);
+  timer_rst();
+  timer_start(NET);
+}
+
+static void EndPiece() {
+  timer_stop(NET);
+  timer_report(NET);
+}
+
+// start, then poll until done, as InvokeHardware does; adds the number of polls to *polls
+static bool StartAndWait(uint32_t* polls) {
+  SnnBusWrite(ACCEL_ADDR_AP_CTRL, 1);
+  uint32_t n = 1;
+  while (!(SnnBusRead(ACCEL_ADDR_AP_CTRL) & 2)) {
+    if (++n > 10000000u) return false;
+  }
+  *polls += n;
+  return true;
+}
+
+static bool TimeCore(const DeviceCase& c) {
+  const int kReps = 1000, kReloadReps = 100;
+  static volatile uint32_t sink;
+  uint32_t polls = 0, reload_polls = 0;
+  bool ok = true;
+  print("\n\r--- core timing ---\n\r");
+
+  // the core's own time: weights already inside (reload = 0)
+  SnnBusWrite(ACCEL_ADDR_RELOAD_DATA, 0);
+  BeginPiece("start_done", kReps);
+  for (int i = 0; i < kReps && ok; ++i) ok = StartAndWait(&polls);
+  EndPiece();
+
+  // the same with the weights read from DDR again on every start
+  SnnBusWrite(ACCEL_ADDR_RELOAD_DATA, 1);
+  BeginPiece("reload_start_done", kReloadReps);
+  for (int i = 0; i < kReloadReps && ok; ++i) ok = StartAndWait(&reload_polls);
+  EndPiece();
+  SnnBusWrite(ACCEL_ADDR_RELOAD_DATA, 0);
+
+  BeginPiece("write_x", kReps);
+  for (int i = 0; i < kReps; ++i)
+    for (int k = 0; k < c.in_dims; ++k) SnnBusWrite(ACCEL_ADDR_INPUT_VEC_BASE + 4 * k, FloatBits(c.input[k]));
+  EndPiece();
+
+  BeginPiece("read_y", kReps);
+  for (int i = 0; i < kReps; ++i)
+    for (int k = 0; k < c.out_dims; ++k) sink = SnnBusRead(ACCEL_ADDR_FILTERED_VEC_BASE + 4 * k);
+  EndPiece();
+
+  xil_printf("POLLS start_done %u reload_start_done %u\n\r", (unsigned)polls, (unsigned)reload_polls);
+  if (!ok) print("core timing: the core never finished\n\r");
+  return ok;
+}
+#endif
 
 int main(int argc, char** argv) {
   init_platform();
@@ -159,6 +226,9 @@ int main(int argc, char** argv) {
       const bool hw_ok = RunBackend(c, true, out_bits[1]);
       DumpCase(c, "hw", out_bits[1]);
       ok = ok && hw_ok;
+#ifdef SNN_CORE_TIMING
+      if (hw_ok && !TimeCore(c)) ok = false;
+#endif
       if (sw_ok && hw_ok) {
         float worst = 0.0f;
         for (int k = 0; k < c.steps * c.out_dims; ++k) {
