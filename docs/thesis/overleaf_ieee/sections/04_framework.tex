@@ -15,13 +15,13 @@ Figure~\ref{fig:overview} shows the complete flow. A Nengo model is converted on
   \node[box, right=of nengo] (conv) {Converter\\+ fusion pass};
   \node[box, right=of conv] (tfl) {.tflite model\\\code{LIFEnsembleAccel}};
   \node[box, below=of tfl] (tflm) {TFLM interpreter\\on the MicroBlaze};
-  \node[hw, left=of tflm] (acc) {LIF accelerator\\core (PL)};
-  \node[hw, left=of acc] (ddr) {DDR: model\\and weights};
+  \node[hw, left=14mm of tflm] (acc) {LIF accelerator\\core (PL)};
+  \node[hw, left=14mm of acc] (ddr) {DDR: model\\and weights};
   \draw[arr] (nengo) -- (conv);
   \draw[arr] (conv) -- (tfl);
   \draw[arr] (tfl) -- (tflm);
-  \draw[arr, <->] (tflm) -- node[above, font=\scriptsize]{AXI4-Lite} (acc);
-  \draw[arr, ->] (ddr) -- node[above, font=\scriptsize]{AXI master (weight reads)} (acc);
+  \draw[arr, <->] (tflm) -- node[above, font=\scriptsize, align=center]{AXI4-\\Lite} (acc);
+  \draw[arr, ->] (ddr) -- node[above, font=\scriptsize, align=center]{AXI\\master} (acc);
 \end{tikzpicture}}
 \caption{Overview of the flow.}
 \label{fig:overview}
@@ -31,9 +31,10 @@ Figure~\ref{fig:overview} shows the complete flow. A Nengo model is converted on
 The converter takes a simulated Nengo network (the simulator provides the solved encoders, gains, biases and decoders) and produces a \code{.tflite} file in four steps. The network is first checked and, since the target runtime needs a feed-forward graph, its loops are cut and it is sorted topologically (Sections~\ref{sec:loops} and~\ref{sec:hybrid}). A Keras model is built in which ensembles, connections and synapses are custom layers: the neuron layer, the synaptic filter layer and fully-connected layers that carry the solved weights; the custom layers emit custom operators directly into the graph together with their constants, so no patching of the saved model is needed. The model is converted with the TFLite converter with custom operators allowed and optimizations disabled, which keeps the graph flat and the weights untouched. Finally the outputs of custom operators are given a shape, because TFLM sizes a shape-less tensor as one element and a neuron layer with more than a few outputs would otherwise overrun its output buffer silently.
 
 The unfused model contains, for every ensemble with a synapse on its output connection, the operator sequence
-\begin{equation*}
-  \text{fully connected (enc.)} \rightarrow \text{\code{LIFSpikeLayer}} \rightarrow \text{fully connected (dec.)} \rightarrow \text{\code{HardwareSynapseLayer}},
-\end{equation*}
+\begin{multline*}
+  \text{fully connected (enc.)} \rightarrow \text{\code{LIFSpikeLayer}} \\
+  \rightarrow \text{fully connected (dec.)} \rightarrow \text{\code{HardwareSynapseLayer}},
+\end{multline*}
 where the constants of the neuron ($\tau_{RC}$, $\tau_{ref}$, threshold, $\Delta t$) and of the synapse ($\tau$, $\Delta t$) are FlexBuffer maps in the custom options, so that the file is self-describing; $\Delta t$ is read from the simulator.
 
 \subsection{Recurrent Connections}
@@ -82,7 +83,7 @@ The core (\code{lif_accel}) is written in C++ for Vitis HLS and was adapted from
 The core is built for at most $32$ neurons and $128$ dimensions (compile-time constants), while the numbers of neurons and dimensions in use are runtime registers, so a model of any size within the built capacity runs on the same hardware. Loops iterate over the register values, and the unrolled encode and decode loops guard the last group so that sizes that are not multiples of the unroll factor ($4$) work; out-of-range sizes give an error in a status register. Relative to the original accelerator, the AXI-Stream interfaces were replaced by register windows so that a MicroBlaze can drive the core with plain register accesses, online learning was moved behind a compile-time switch (off here), a reload flag and a status register with a size check were added, spikes have the amplitude $1/\Delta t$ as in Nengo, an output path without synapse is available for a non-positive synapse constant, and exponential coefficients are computed as $-\operatorname{expm1}(-\Delta t/\tau)$.
 
 \subsection{Integration with the MicroBlaze}
-The core is integrated in a Vivado block design based on the group's platform, which also contains an existing accelerator (\code{tfliteAccel\_0}), a hardware timer and an interrupt controller; the platform's LSTM accelerator was removed to make room for the core. The core's control port is mapped at \code{0xA0000000} (64\,KB window) in the MicroBlaze's address space, and the core's master port sees the PS DDR at \code{0x00000000}--\code{0x7FFFFFFF}, the same addresses at which the MicroBlaze sees it, so pointers written into the core's registers are valid for the core. The application runs from DDR. The MicroBlaze is configured with a $16$\,KB instruction cache and a $16$\,KB write-back data cache and without a floating-point unit, and both cache settings are measured (Section~\ref{sec:results}). The core reads the weights from DDR and does not see the processor's data cache; the weights are constants that the program never writes, and the application flushes the data cache once before it starts the core. A program that changes weights at run time would have to flush them before the core reads them; the kernel does not do this yet. Three details cost debugging time and are worth recording. The board support package lists the core at \code{0x80020000}, which is the address at which the \emph{core's own master port} sees its control port, not the address the processor uses; software must use \code{0xA0000000} explicitly. The exported hardware platform must be regenerated after the core is added, as an older file without the core is easy to pick up. Finally, the master port can read only DDR and block RAM, not the processor's local memory, which is why the program and the model live in DDR.
+The core is integrated in a Vivado block design based on the group's platform, which also contains an existing accelerator (\code{tfliteAccel_0}), a hardware timer and an interrupt controller; the platform's LSTM accelerator was removed to make room for the core. The core's control port is mapped at \code{0xA0000000} (64\,KB window) in the MicroBlaze's address space, and the core's master port sees the PS DDR at \code{0x00000000}--\code{0x7FFFFFFF}, the same addresses at which the MicroBlaze sees it, so pointers written into the core's registers are valid for the core. The application runs from DDR. The MicroBlaze is configured with a $16$\,KB instruction cache and a $16$\,KB write-back data cache and without a floating-point unit, and both cache settings are measured (Section~\ref{sec:results}). The core reads the weights from DDR and does not see the processor's data cache; the weights are constants that the program never writes, and the application flushes the data cache once before it starts the core. A program that changes weights at run time would have to flush them before the core reads them; the kernel does not do this yet. Three details cost debugging time and are worth recording. The board support package lists the core at \code{0x80020000}, which is the address at which the \emph{core's own master port} sees its control port, not the address the processor uses; software must use \code{0xA0000000} explicitly. The exported hardware platform must be regenerated after the core is added, as an older file without the core is easy to pick up. Finally, the master port can read only DDR and block RAM, not the processor's local memory, which is why the program and the model live in DDR.
 
 \begin{table}[!t]
 \centering
